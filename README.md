@@ -13,7 +13,14 @@ pip install -r requirements.txt
 uvicorn src.app:app --port 8000
 ```
 
-Open http://localhost:8000, create the admin account, and choose **Try it with sample customers**.
+Open http://localhost:8000, and choose **Try it with sample customers**.
+
+**Testing mode is on by default:** there is no login on the computer that runs the app. Other computers still need an account. Before using real customer data, turn login on for everyone and start the app again:
+
+```bash
+set TELCOPULSE_LOGIN=on
+uvicorn src.app:app --port 8000
+```
 
 ## The screens
 
@@ -83,7 +90,7 @@ python -m src.train                       # train again and rebuild the sample f
 python -m src.benchmark                   # compare the algorithms only
 python -m src.drift --data list.csv       # compare a file with the training customers
 python -m src.retrain --data labelled.csv # train on new data, keep it only if better
-pytest tests/                             # 57 tests, using a temporary database
+pytest tests/                             # 63 tests, using a temporary database
 mlflow ui --backend-store-uri sqlite:///mlflow.db
 ```
 
@@ -111,7 +118,7 @@ Full details are at `/docs`.
 
 ```bash
 docker build -t telcopulse .
-docker run -p 8000:8000 -v telcopulse-data:/app/store -e TELCOPULSE_DB=/app/store/telcopulse.db \
+docker run -p 8000:8000 -v telcopulse-data:/app/store -e TELCOPULSE_LOGIN=on -e TELCOPULSE_DB=/app/store/telcopulse.db \
   -e TELCOPULSE_ADMIN_USER=... -e TELCOPULSE_ADMIN_PASSWORD=... telcopulse
 ```
 

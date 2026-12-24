@@ -123,13 +123,14 @@ def start_session(request, response, username, password):
 
 @app.get("/api/me", include_in_schema=False)
 def me(request: Request):
-    if not auth.has_users():
+    if not auth.is_tester(request) and not auth.has_users():
         return {"state": "setup", "needs_code": not auth.is_this_computer(request)}
     user = auth.session_user(request)
     if not user:
         return {"state": "signed_out"}
     s = get_settings()
-    return {"state": "signed_in", "username": user["username"], "role": user["role"], "currency": s["currency"]}
+    return {"state": "signed_in", "username": user["username"], "role": user["role"], "currency": s["currency"],
+            "testing": auth.is_tester(request)}
 
 
 @app.post("/api/setup", include_in_schema=False)

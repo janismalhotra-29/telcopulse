@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import ipaddress
 import os
+import re
 import secrets
 import threading
 import time
@@ -48,6 +49,8 @@ def create_user(username, password, role):
 def bootstrap():
     """On a hosted server, set TELCOPULSE_ADMIN_USER and TELCOPULSE_ADMIN_PASSWORD to create the first admin."""
     user, password = os.environ.get("TELCOPULSE_ADMIN_USER"), os.environ.get("TELCOPULSE_ADMIN_PASSWORD")
+    if not login_required():
+        print("[TelcoPulse] Testing mode: no login on this computer. Set TELCOPULSE_LOGIN=on to require one.", flush=True)
     if not has_users():
         if user and password:
             create_user(user, password, "admin")
@@ -95,7 +98,26 @@ def sign_out(token):
             con.execute("DELETE FROM sessions WHERE token=?", (_digest(token),))
 
 
+def login_required():
+    """Testing is the default: no login on this computer. Set TELCOPULSE_LOGIN=on before real use."""
+    return os.environ.get("TELCOPULSE_LOGIN", "off").strip().lower() in ("on", "1", "true", "yes")
+
+
+def is_tester(request):
+    """Someone testing on the computer that runs the app. Requests sent by other websites do not count."""
+    if login_required() or not is_this_computer(request):
+        return False
+    host = request.headers.get("host", "")
+    if re.sub(r":\d+$", "", host) not in ("localhost", "127.0.0.1", "[::1]"):
+        return False
+    origin = request.headers.get("origin")
+    return (origin is None or origin == f"{request.url.scheme}://{host}") and \
+        request.headers.get("sec-fetch-site", "none") in ("none", "same-origin")
+
+
 def session_user(request: Request):
+    if is_tester(request):
+        return {"id": 0, "username": "Tester", "role": "admin"}
     token = request.cookies.get(COOKIE)
     if not token:
         return None

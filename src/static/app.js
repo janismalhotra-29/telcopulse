@@ -80,7 +80,7 @@ function drawBar(waiting) {
     h("a", { class: "logo", href: "/" }, bars(), "TelcoPulse"),
     h("nav", { "aria-label": "Main" }, ["/", "/customers", "/check", "/results"].map(link)),
     h("div", { class: "who" }, me.role === "admin" && h("a", { href: "/admin", "aria-current": here === "/admin" && "page" }, "Admin"),
-      h("span", {}, me.username), h("button", { class: "link", onclick: signOut }, "Sign out"))));
+      me.testing ? h("span", {}, "Testing mode") : [h("span", {}, me.username), h("button", { class: "link", onclick: signOut }, "Sign out")])));
 }
 let waitingCalls = 0;
 async function refreshWaiting() {
@@ -430,6 +430,7 @@ async function adminTeam() {
   const form = h("form", { class: "stack", style: "max-width:680px", onsubmit: async e => { e.preventDefault(); try { await api("/api/admin/team", { method: "POST", body: Object.fromEntries(new FormData(form)) }); toast("Team member added"); render(); } catch (err) { out.replaceChildren(errorBox(err)); } } },
     h("h2", {}, "Add someone"), out, h("div", { class: "grid" }, field("Username", h("input", { type: "text", name: "username", required: true, minlength: 2, autocomplete: "off", autocapitalize: "none" })), field("First password", h("input", { type: "password", name: "password", required: true, minlength: 8, autocomplete: "new-password" }), "At least 8 characters."),
       field("They can", select("role", [["staff", "Use the four main screens"], ["admin", "Do everything, including Admin"]]))), h("div", {}, h("button", { class: "btn main" }, "Add team member")));
+  if (me.testing) return h("div", { class: "stack" }, h("h2", {}, "Login is off for testing"), h("p", { style: "max-width:68ch" }, "Anyone using this computer can open TelcoPulse without an account. To turn login on, stop the server, set TELCOPULSE_LOGIN to on, and start it again. You will then create an admin account and can add your team here."));
   return h("div", {}, h("section", { class: "stack" }, h("h2", {}, "Your team"), table(["Username", "Role", "Added", ""], t.users.map(u => [u.username, u.role === "admin" ? "Admin" : "Staff", when(u.created_at), u.username === me.username ? "You" : confirmButton("Remove", "Press again to remove", async () => { await api(`/api/admin/team/${u.id}`, { method: "DELETE" }); toast("Team member removed"); render(); })]))), h("section", {}, form));
 }
 async function adminConnect() {

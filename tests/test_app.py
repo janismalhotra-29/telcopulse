@@ -67,6 +67,29 @@ def test_api_key_reaches_only_the_system_endpoints(admin):
         assert system.post("/predict", json=ROW, headers={"X-API-Key": "tp_wrong"}).status_code == 401
 
 
+def test_testing_mode_needs_no_account(visitor, monkeypatch):
+    monkeypatch.setenv("TELCOPULSE_LOGIN", "off")
+    local = {"host": "localhost:8000"}
+    me = visitor.get("/api/me", headers=local).json()
+    assert me["state"] == "signed_in" and me["testing"] is True
+    assert visitor.post("/api/upload/sample", headers=local).json()["customers"] == 1409
+    assert visitor.get("/api/admin/model", headers=local).status_code == 200
+
+
+@pytest.mark.parametrize("headers", [{"host": "evil.example"}, {"host": "localhost:8000", "origin": "https://evil.example"},
+                                     {"host": "localhost:8000", "sec-fetch-site": "cross-site"},
+                                     {"host": "localhost:8000", "x-forwarded-for": "203.0.113.9"}])
+def test_testing_mode_ignores_other_websites(visitor, monkeypatch, headers):
+    monkeypatch.setenv("TELCOPULSE_LOGIN", "off")
+    assert visitor.post("/api/upload/sample", headers=headers).status_code == 401
+
+
+def test_testing_mode_is_closed_to_other_computers(monkeypatch):
+    monkeypatch.setenv("TELCOPULSE_LOGIN", "off")
+    with TestClient(app, client=("203.0.113.9", 5000)) as c:
+        assert c.get("/api/overview", headers={"host": "localhost:8000"}).status_code == 401
+
+
 # ---------- Uploads ----------
 def test_sample_upload_counts_add_up(loaded):
     o = loaded.get("/api/overview").json()

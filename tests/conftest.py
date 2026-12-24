@@ -6,6 +6,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.environ["TELCOPULSE_DB"] = os.path.join(tempfile.mkdtemp(), "test.db")
+os.environ["TELCOPULSE_LOGIN"] = "on"
 os.environ.pop("TELCOPULSE_ADMIN_USER", None)
 os.environ.pop("TELCOPULSE_ADMIN_PASSWORD", None)
 

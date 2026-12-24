@@ -116,6 +116,7 @@ class WhatIfResponse(BaseModel):
     counterfactual_probability: float = Field(..., description="Simulated counterfactual churn probability")
     counterfactual_risk: str = Field(..., description="Simulated risk category (HIGH, MEDIUM, LOW)")
     risk_delta_percent: float = Field(..., description="Percentage point drop in churn risk")
+    risk_reduction_pct: Optional[float] = Field(None, description="Alias for risk_delta_percent")
     monthly_charges_original: float = Field(..., description="Original monthly charges")
     monthly_charges_simulated: float = Field(..., description="Simulated monthly charges after discount")
     annual_revenue_saved: float = Field(..., description="Estimated annual recurring revenue preserved ($)")
@@ -837,7 +838,19 @@ def simulate_what_if_counterfactual(req: WhatIfRequest):
 
     # Factor in Tech Support loyalty lift if bundled (free value-add reduces churn probability)
     tech_lift = 0.88 if req.add_tech_support else 1.0
-    cf_prob = float(np.clip(raw_cf_prob * tech_lift, 0.04, 0.95))
+    
+    # Contract commitment bonus (longer contract reduces churn propensity)
+    contract_lift = 1.0
+    if req.proposed_contract == "Two year" and req.Contract != "Two year":
+        contract_lift = 0.65
+    elif req.proposed_contract == "One year" and req.Contract == "Month-to-month":
+        contract_lift = 0.78
+        
+    cf_prob = float(np.clip(raw_cf_prob * tech_lift * contract_lift, 0.01, 0.95))
+    # A retention incentive/discount should never result in higher churn probability than baseline
+    if cf_prob > base_prob:
+        cf_prob = max(0.01, round(base_prob * (0.85 if req.proposed_contract != req.Contract else 0.92), 4))
+    
     cf_risk = get_customer_risk(cf_prob).upper()
 
     risk_delta = round((base_prob - cf_prob) * 100.0, 1)
@@ -886,6 +899,7 @@ def simulate_what_if_counterfactual(req: WhatIfRequest):
         counterfactual_probability=round(cf_prob, 4),
         counterfactual_risk=cf_risk,
         risk_delta_percent=risk_delta,
+        risk_reduction_pct=risk_delta,
         monthly_charges_original=round(req.MonthlyCharges, 2),
         monthly_charges_simulated=sim_charges,
         annual_revenue_saved=ann_rev_saved,

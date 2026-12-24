@@ -843,7 +843,7 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Contract Type</label>
-                                    <select id="contract" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-medium focus:outline-none focus:border-[#49111c] focus:bg-white transition-all shadow-2xs">
+                                    <select id="contract" onchange="updateCalculations()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-medium focus:outline-none focus:border-[#49111c] focus:bg-white transition-all shadow-2xs">
                                         <option value="Month-to-month">Month-to-month</option>
                                         <option value="One year">One year</option>
                                         <option value="Two year">Two year</option>
@@ -851,7 +851,7 @@
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Internet Service</label>
-                                    <select id="internet" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-medium focus:outline-none focus:border-[#49111c] focus:bg-white transition-all shadow-2xs">
+                                    <select id="internet" onchange="updateCalculations()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-medium focus:outline-none focus:border-[#49111c] focus:bg-white transition-all shadow-2xs">
                                         <option value="Fiber optic">Fiber optic</option>
                                         <option value="DSL">DSL</option>
                                         <option value="No">No Internet Service</option>
@@ -998,12 +998,12 @@
                         <div>
                             <label class="block font-semibold text-slate-700 mb-1 flex items-center justify-between">
                                 <span>Proposed Contract Plan</span>
-                                <span class="text-[10px] text-[#49111c] font-bold">Incentive Option</span>
+                                
                             </label>
                             <select id="whatif-contract" onchange="runWhatIfSimulation()" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-medium focus:outline-none focus:border-[#49111c] shadow-2xs">
-                                <option value="One year" selected>One year (Recommended - Balance)</option>
-                                <option value="Two year">Two year (Maximum Retention Lock)</option>
-                                <option value="Month-to-month">Month-to-month (No Term Commitment)</option>
+                                <option value="One year" selected>One year</option>
+                                <option value="Two year">Two year</option>
+                                <option value="Month-to-month">Month-to-month</option>
                             </select>
                         </div>
 
@@ -1062,7 +1062,7 @@
                         <div class="md:col-span-5 p-4 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-2">
                             <div class="flex items-center justify-between">
                                 <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">After Applying Offer</span>
-                                <span id="whatif-cf-badge" class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-emerald-100 text-emerald-800 border border-emerald-300">SAFE (LOW RISK)</span>
+                                <span id="whatif-cf-badge" class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-emerald-100 text-emerald-800 border border-emerald-300">LOW RISK</span>
                             </div>
                             <div class="flex items-baseline space-x-2">
                                 <span id="whatif-cf-prob" class="text-2xl font-black text-emerald-700 font-mono">25.1%</span>
@@ -1098,7 +1098,6 @@
                                 <span class="text-xs font-bold text-slate-900 flex items-center">
                                     <i data-lucide="sparkles" class="w-3.5 h-3.5 mr-1 text-[#49111c]"></i>AI Prescribed Retention Offer
                                 </span>
-                                <span id="whatif-voucher-code" class="text-[10px] font-mono font-extrabold px-2 py-0.5 bg-[#ede7df] text-[#380d15] rounded border border-[#a9927d]">TELCO-SAVE15-1YR</span>
                             </div>
                             <p id="whatif-action-text" class="text-[11px] text-slate-600 leading-relaxed">
                                 Proactively transition subscriber to One year with guaranteed $15/mo savings and complimentary 24/7 Priority Tech Support.
@@ -1107,43 +1106,7 @@
                         <button type="button" id="dispatch-retention-btn" onclick="openRetentionDispatchModal()" class="px-4 py-2.5 rounded-xl bg-[#49111c] hover:bg-[#2b0a10] active:scale-95 text-white text-xs font-bold transition-all shadow-sm flex items-center justify-center whitespace-nowrap cursor-pointer">
                             <i data-lucide="send" class="w-3.5 h-3.5 mr-1.5"></i>Dispatch Retention Offer
                         </button>
-                    </div>
-
-                    <!-- Live Enterprise CRM Dispatch Audit Trail Table -->
-                    <div id="crm-audit-container" class="mt-4 pt-3 border-t border-slate-100 space-y-2">
-                        <div class="flex items-center justify-between text-xs">
-                            <span class="font-bold text-slate-800 flex items-center">
-                                <i data-lucide="database" class="w-3.5 h-3.5 mr-1.5 text-[#49111c]"></i>Enterprise CRM Outreach Audit Trail
-                                <span class="ml-2 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-[#f7f4f0] text-[#49111c] border border-[#d8cfc4]">Webhook Pipeline</span>
-                            </span>
-                            <div class="flex items-center space-x-2 text-[10px] text-slate-500 font-mono">
-                                <span>Audit File: <strong>data/crm_dispatch_audit.json</strong></span>
-                                <a href="/api/crm/audit-log/download" download="crm_dispatch_audit.json" class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-[#f7f4f0] hover:bg-[#ede7df] text-[#49111c] border border-[#d8cfc4] font-bold transition-all" title="Download real JSON file saved on server disk">
-                                    <i data-lucide="download" class="w-3 h-3"></i>
-                                    <span>Download .json</span>
-                                </a>
-                            </div>
-                        </div>
-                        <div class="overflow-x-auto rounded-xl border border-slate-200/80 bg-slate-50/50">
-                            <table class="w-full text-left text-[11px]">
-                                <thead class="bg-slate-100/70 text-slate-500 uppercase text-[9px] font-bold tracking-wider">
-                                    <tr>
-                                        <th class="p-2">Dispatch ID</th>
-                                        <th class="p-2">Timestamp (UTC)</th>
-                                        <th class="p-2">Recipient</th>
-                                        <th class="p-2">Claim Code</th>
-                                        <th class="p-2">Preserved ARR</th>
-                                        <th class="p-2">Net Benefit</th>
-                                        <th class="p-2 text-right">Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="crm-audit-tbody" class="divide-y divide-slate-100 font-mono text-[10px]">
-                                    <!-- Dynamic rows loaded from /api/crm/audit-log -->
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
+                    </div></div>
 
 
                 <!-- Batch / Bulk CSV Upload Section -->
@@ -1740,8 +1703,8 @@
             }
 
             updateCalculations();
-            if (typeof runWhatIfSimulation === 'function') {
-                runWhatIfSimulation();
+            if (typeof triggerLivePrediction === 'function') {
+                triggerLivePrediction();
             }
             calculateROI();
 
@@ -1827,9 +1790,10 @@
                 if (cfChargesEl) cfChargesEl.innerText = formatCurrency(data.monthly_charges_simulated) + '/mo';
 
                 // Delta drop
-                const deltaEl = document.getElementById('whatif-delta');
+                const deltaEl = document.getElementById('whatif-risk-drop') || document.getElementById('whatif-delta');
                 if (deltaEl) {
-                    const dropSign = data.risk_reduction_pct >= 0 ? `-${data.risk_reduction_pct.toFixed(1)}%` : `+${Math.abs(data.risk_reduction_pct).toFixed(1)}%`;
+                    const deltaVal = data.risk_delta_percent !== undefined ? data.risk_delta_percent : (data.risk_reduction_pct !== undefined ? data.risk_reduction_pct : 0);
+                    const dropSign = deltaVal >= 0 ? `-${deltaVal.toFixed(1)}%` : `+${Math.abs(deltaVal).toFixed(1)}%`;
                     deltaEl.innerText = `${dropSign} Drop`;
                 }
 
@@ -2161,11 +2125,119 @@
         });
 
         // 4. Form Updates
+                // Trigger Live Prediction on any profile slider change without needing to click the button
+        let predictDebounceTimer = null;
+        function triggerLivePrediction() {
+            clearTimeout(predictDebounceTimer);
+            predictDebounceTimer = setTimeout(async () => {
+                const tenureEl = document.getElementById('tenure');
+                const chargesEl = document.getElementById('charges');
+                const contractEl = document.getElementById('contract');
+                const internetEl = document.getElementById('internet');
+                if (!tenureEl || !chargesEl || !contractEl || !internetEl) return;
+
+                const payload = {
+                    Contract: contractEl.value,
+                    tenure: parseInt(tenureEl.value),
+                    MonthlyCharges: parseFloat(chargesEl.value),
+                    InternetService: internetEl.value,
+                    TotalCharges: parseFloat(chargesEl.value) * parseInt(tenureEl.value)
+                };
+
+                try {
+                    const res = await fetch('/predict', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!res.ok) return;
+                    const data = await res.json();
+
+                    const prob = data.probability || 0;
+                    const totalDash = 301.59;
+                    const strokeOffset = totalDash - (prob * totalDash);
+                    const gaugeArc = document.getElementById('gauge-fill-arc');
+                    if (gaugeArc) gaugeArc.style.strokeDashoffset = strokeOffset;
+
+                    const probEl = document.getElementById('risk-prob');
+                    if (probEl) probEl.innerText = `${(prob * 100).toFixed(1)}%`;
+
+                    const annEl = document.getElementById('risk-annual');
+                    if (annEl) annEl.innerText = formatCurrency(data.financial_impact_annual || 0);
+
+                    const clvEl = document.getElementById('risk-clv');
+                    if (clvEl && data.customer_lifetime_value !== undefined) {
+                        clvEl.innerText = formatCurrency(data.customer_lifetime_value);
+                    }
+
+                    const badge = document.getElementById('risk-badge');
+                    if (badge) {
+                        badge.innerText = `${data.risk_level} RISK`;
+                        if (data.risk_level === 'HIGH') {
+                            badge.className = "px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-rose-50 text-rose-700 border border-rose-200 mt-1";
+                        } else if (data.risk_level === 'MEDIUM') {
+                            badge.className = "px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-[#f7f4f0] text-[#49111c] border border-[#d8cfc4] mt-1";
+                        } else {
+                            badge.className = "px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-emerald-50 text-emerald-700 border border-emerald-200 mt-1";
+                        }
+                    }
+
+                    // Render SHAP Explainable AI Drivers dynamically
+                    const shapList = document.getElementById('shap-drivers-list');
+                    if (shapList && data.shap_explanations && data.shap_explanations.top_risk_drivers) {
+                        shapList.innerHTML = '';
+                        data.shap_explanations.top_risk_drivers.forEach(d => {
+                            const item = document.createElement('div');
+                            item.className = "flex items-center justify-between p-1.5 rounded bg-slate-50 border border-slate-100 transition-all hover:border-rose-200";
+                            item.innerHTML = `
+                                <span class="text-slate-700 font-medium flex items-center">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-rose-500 mr-2"></span>${d.feature}
+                                </span>
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-50 text-rose-600 border border-rose-100">${d.impact_pct} Churn Force</span>
+                            `;
+                            shapList.appendChild(item);
+                        });
+
+                        if (data.shap_explanations.top_retention_drivers) {
+                            data.shap_explanations.top_retention_drivers.slice(0, 2).forEach(d => {
+                                const item = document.createElement('div');
+                                item.className = "flex items-center justify-between p-1.5 rounded bg-slate-50 border border-slate-100 transition-all hover:border-[#d8cfc4]";
+                                item.innerHTML = `
+                                    <span class="text-slate-700 font-medium flex items-center">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-[#49111c] mr-2"></span>${d.feature}
+                                    </span>
+                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[#f7f4f0] text-[#49111c] border border-[#d8cfc4]">${d.impact_pct} Loyalty Lift</span>
+                                `;
+                                shapList.appendChild(item);
+                            });
+                        }
+                    }
+
+                    // Update Strategy
+                    const stratEl = document.getElementById('risk-strategy');
+                    if (stratEl) stratEl.innerText = data.retention_strategy || "Standard loyalty program.";
+
+                    runWhatIfSimulation();
+                } catch (err) {
+                    console.error("Live prediction error:", err);
+                }
+            }, 100);
+        }
+
         function updateCalculations() {
-            const tenure = document.getElementById('tenure').value;
-            const charges = parseFloat(document.getElementById('charges').value);
-            document.getElementById('tenure-val').innerText = `${tenure} Months`;
-            document.getElementById('charges-val').innerText = formatCurrency(charges);
+            const tenureEl = document.getElementById('tenure');
+            const chargesEl = document.getElementById('charges');
+            if (!tenureEl || !chargesEl) return;
+            const tenure = tenureEl.value;
+            const charges = parseFloat(chargesEl.value);
+            const tVal = document.getElementById('tenure-val');
+            const cVal = document.getElementById('charges-val');
+            if (tVal) tVal.innerText = `${tenure} Months`;
+            if (cVal) cVal.innerText = formatCurrency(charges);
+
+            if (typeof triggerLivePrediction === 'function') {
+                triggerLivePrediction();
+            }
         }
 
         // 5. Single Customer Prediction Action with Animated Speedometer
@@ -3198,6 +3270,10 @@
             navigateToPage(initialPath, false);
 
             updateCalculations();
+            // Automatically run initial diagnostic scoring so all values & SHAP drivers are 100% dynamic
+            if (typeof triggerLivePrediction === 'function') {
+                triggerLivePrediction();
+            }
             calculateROI();
             filterDirectory();
             initGlobalSearch();

@@ -26,7 +26,7 @@ uvicorn src.app:app --port 8000
 
 | Screen | What it is for |
 | :--- | :--- |
-| Dashboard | One-screen overview: totals, linked graphs and who to call first. Click a graph or use the filters and everything updates. The More detail tab has the customer map, past lists and latest offers |
+| Dashboard | Key numbers, main graphs and who to call first. Click a graph or use Filters and everything updates. The More detail tab has risk by contract and internet type, the customer map, past lists and latest offers |
 | Customers to call | A ranked list with the reasons, a suggested offer and an approve button |
 | Campaign planner | Set the calls, budget and call cost. It picks the customers and offers worth the most, and approves them in one step |
 | Churn prediction | Sliders, a risk gauge, the reasons as a graph, and a before-and-after offer simulator |

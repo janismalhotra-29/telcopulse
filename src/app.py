@@ -1,1046 +1,599 @@
-import sqlite3
-import uuid
-import re
-from datetime import datetime, timezone
-import os
+"""TelcoPulse web app and API.
+
+Run from the project folder:  uvicorn src.app:app --port 8000
+"""
+import csv
 import io
 import json
-import joblib
-import numpy as np
-import pandas as pd
-from typing import Literal, Optional
+import logging
+import os
+import sqlite3
+import threading
+import time
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException, Response, UploadFile, File
-from fastapi.responses import HTMLResponse, StreamingResponse, FileResponse
+from typing import Literal, Optional
+
+import pandas as pd
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-# Resolve path relative to project root
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODEL_PATH = os.path.join(BASE_DIR, "churn_model.pkl")
-SUMMARY_PATH = os.path.join(BASE_DIR, "data", "dataset_summary.json")
-TEMPLATE_PATH = os.path.join(BASE_DIR, "src", "templates", "index.html")
-BENCHMARK_PATH = os.path.join(BASE_DIR, "data", "model_benchmark.json")
-GLOBAL_SHAP_PATH = os.path.join(BASE_DIR, "data", "global_shap_importance.json")
-DRIFT_REPORT_PATH = os.path.join(BASE_DIR, "data", "drift_report.json")
-RETRAIN_HISTORY_PATH = os.path.join(BASE_DIR, "data", "retrain_history.json")
-CRM_AUDIT_LOG_PATH = os.path.join(BASE_DIR, "data", "crm_dispatch_audit.json")
+from src import auth, config, service, store
+from src.drift import detect_drift
+from src.explain import global_importance
+from src.ingest import FIELDS, FileProblem, NeedsMapping, prepare, read_table, scale_free
+from src.prescriptive import estimate_savings
+from src.store import STATUSES, db, get_settings
 
-try:
-    from src.explain import explain_prediction, compute_global_importance
-except Exception:
-    explain_prediction = None
-    compute_global_importance = None
+log = logging.getLogger("telcopulse")
+STARTED = time.time()
+METRICS = {"predictions": 0, "seconds": 0.0, "failed": 0}
+STATIC = os.path.join(config.BASE_DIR, "src", "static")
+_retrain_lock = threading.Lock()
 
-try:
-    from src.prescriptive import recommend_prescriptive_strategy, simulate_financial_roi, calculate_clv
-except Exception:
-    recommend_prescriptive_strategy = None
-    simulate_financial_roi = None
-    calculate_clv = None
-
-model = None
-decision_threshold = 0.5
-model_features = None
-
-def get_model_artifact():
-    """Load or return the trained model artifact and configuration."""
-    global model, decision_threshold, model_features
-    if model is None:
-        if not os.path.exists(MODEL_PATH):
-            raise FileNotFoundError(f"Model file not found at '{MODEL_PATH}'. Run training pipeline first.")
-        loaded = joblib.load(MODEL_PATH)
-        if isinstance(loaded, dict) and "pipeline" in loaded:
-            model = loaded["pipeline"]
-            decision_threshold = float(loaded.get("decision_threshold", 0.5))
-            model_features = loaded.get("features", None)
-        else:
-            model = loaded
-            decision_threshold = 0.5
-            model_features = getattr(loaded, "feature_names_in_", ["tenure", "MonthlyCharges", "TotalCharges"])
-    return model
-
-def get_model():
-    """Return the Scikit-Learn pipeline / model."""
-    return get_model_artifact()
-
-def get_threshold() -> float:
-    """Return the tuned decision threshold."""
-    if model is None:
-        get_model_artifact()
-    return decision_threshold
-
-def get_customer_risk(probability: float) -> str:
-    """Classify customer risk based on churn probability."""
-    if probability >= 0.70:
-        return "High"
-    elif probability >= 0.40:
-        return "Medium"
-    else:
-        return "Low"
-
-class CustomerData(BaseModel):
-    tenure: int = Field(..., ge=0, le=120, description="Customer tenure in months", json_schema_extra={"example": 12})
-    MonthlyCharges: float = Field(..., ge=0.0, description="Monthly charges amount", json_schema_extra={"example": 65.5})
-    TotalCharges: float = Field(..., ge=0.0, description="Total charges amount", json_schema_extra={"example": 786.0})
-    Contract: Literal["Month-to-month", "One year", "Two year"] = Field(
-        "Month-to-month", description="Contract type: Month-to-month, One year, Two year", json_schema_extra={"example": "Month-to-month"}
-    )
-    InternetService: Literal["Fiber optic", "DSL", "No"] = Field(
-        "Fiber optic", description="Internet tech: Fiber optic, DSL, No", json_schema_extra={"example": "Fiber optic"}
-    )
-
-class PredictionResponse(BaseModel):
-    prediction: int = Field(..., description="0 for Retained, 1 for Churn")
-    probability: float = Field(..., description="Probability of churn (0.0 to 1.0)")
-    decision_threshold: float = Field(..., description="Classification threshold applied")
-    risk_level: str = Field(..., description="HIGH, MEDIUM, or LOW risk level")
-    financial_impact_annual: float = Field(..., description="Estimated annual revenue at risk")
-    retention_strategy: str = Field(..., description="Tailored retention action plan")
-    customer_lifetime_value: Optional[float] = Field(None, description="Estimated customer lifetime value")
-    shap_explanations: Optional[dict] = Field(None, description="SHAP feature attribution drivers")
-    prescriptive_action: Optional[dict] = Field(None, description="Prescriptive retention intervention plan")
-
-class WhatIfRequest(BaseModel):
-    tenure: int = Field(12, ge=0, le=120, description="Customer tenure in months")
-    MonthlyCharges: float = Field(70.0, ge=0.0, description="Current monthly bill charges ($)")
-    TotalCharges: Optional[float] = Field(None, ge=0.0, description="Accumulated total charges ($)")
-    Contract: Literal["Month-to-month", "One year", "Two year"] = Field("Month-to-month", description="Current contract type")
-    InternetService: Literal["Fiber optic", "DSL", "No"] = Field("Fiber optic", description="Current internet tech")
-    proposed_contract: Literal["Month-to-month", "One year", "Two year"] = Field("One year", description="Simulated counterfactual contract")
-    discount_monthly: float = Field(10.0, ge=0.0, le=60.0, description="Simulated monthly price concession ($)")
-    add_tech_support: bool = Field(True, description="Whether to bundle complimentary 24/7 Tech Support")
-
-class WhatIfResponse(BaseModel):
-    baseline_probability: float = Field(..., description="Original churn probability")
-    baseline_risk: str = Field(..., description="Original risk category (HIGH, MEDIUM, LOW)")
-    counterfactual_probability: float = Field(..., description="Simulated counterfactual churn probability")
-    counterfactual_risk: str = Field(..., description="Simulated risk category (HIGH, MEDIUM, LOW)")
-    risk_delta_percent: float = Field(..., description="Percentage point drop in churn risk")
-    risk_reduction_pct: Optional[float] = Field(None, description="Alias for risk_delta_percent")
-    monthly_charges_original: float = Field(..., description="Original monthly charges")
-    monthly_charges_simulated: float = Field(..., description="Simulated monthly charges after discount")
-    annual_revenue_saved: float = Field(..., description="Estimated annual recurring revenue preserved ($)")
-    annual_discount_cost: float = Field(..., description="Total annual cost of the promotional incentive ($)")
-    net_economic_benefit: float = Field(..., description="Net annual bottom-line benefit after discount ($)")
-    retention_probability: float = Field(..., description="Simulated retention probability (1 - counterfactual)")
-    recommended_action: str = Field(..., description="Actionable retention recommendation")
-    voucher_code: str = Field(..., description="Auto-generated promotional retention code")
-    campaign_name: str = Field(..., description="Targeted campaign policy")
-    outreach_preview: dict = Field(..., description="Generated customer outreach email/SMS preview")
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
-    """Lifecycle manager for loading model artifact during server startup."""
-    try:
-        get_model()
-        print(f"[Serving] Successfully loaded churn model from {MODEL_PATH}")
-    except Exception as exc:
-        print(f"[Serving Warning] Model load deferred on startup: {exc}")
+async def lifespan(_app):
+    store.init()
+    auth.bootstrap()
+    service.model()
     yield
 
-app = FastAPI(
-    title="TelcoCare Enterprise Customer Retention API",
-    description="Production-grade REST API & Web Dashboard serving RandomForest Churn Classifier with single-form and bulk CSV batch predictions",
-    version="2.1.0",
-    lifespan=lifespan
-)
 
-@app.get("/", response_class=HTMLResponse)
-@app.get("/prediction", response_class=HTMLResponse)
-@app.get("/analytics", response_class=HTMLResponse)
-@app.get("/model-performance", response_class=HTMLResponse)
-@app.get("/dataset", response_class=HTMLResponse)
-@app.get("/monitoring", response_class=HTMLResponse)
-@app.get("/crm", response_class=HTMLResponse)
-@app.get("/reports", response_class=HTMLResponse)
-@app.get("/settings", response_class=HTMLResponse)
-def read_dashboard():
-    """Serve the enterprise multi-page dashboard UI."""
-    if os.path.exists(TEMPLATE_PATH):
-        with open(TEMPLATE_PATH, "r", encoding="utf-8") as f:
-            return HTMLResponse(content=f.read())
-    return HTMLResponse(content="<h2>TelcoPulse API</h2><p>Visit <a href='/docs'>/docs</a></p>")
+app = FastAPI(title="TelcoPulse API", version="3.0.0", lifespan=lifespan,
+              description="Find telecom customers who may leave, see why, and choose an offer. "
+                          "Other systems can call the endpoints under **For your systems** with an `X-API-Key` header.")
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
-@app.get("/api/stats")
-def get_dataset_stats():
-    """Return dataset analytics summary metadata for dashboard widgets."""
-    if os.path.exists(SUMMARY_PATH):
-        try:
-            with open(SUMMARY_PATH, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            pass
-    return {
-        "total_records": 7043,
-        "churn_count": 1869,
-        "retained_count": 5174,
-        "churn_rate_pct": 26.54,
-        "avg_tenure": 32.4,
-        "avg_monthly_charges": 64.76,
-        "accuracy": 80.20,
-        "feature_importances": {
-            "Tenure (Months)": 0.38,
-            "Total Charges ($)": 0.28,
-            "Contract Duration": 0.18,
-            "Monthly Charges ($)": 0.12,
-            "Internet Tech (Fiber/DSL)": 0.04
-        }
-    }
 
-@app.get("/api/risk-segments")
-def get_risk_segments():
-    """Return customer risk segmentation based on model churn probability."""
-    try:
-        clf = get_model()
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"Model unavailable: {str(exc)}")
-        
-    data_path = os.path.join(BASE_DIR, "data", "raw_churn_data.csv")
-    if not os.path.exists(data_path):
-        raise HTTPException(status_code=404, detail="Dataset not found")
-        
-    try:
-        df = pd.read_csv(data_path)
-        
-        for col in ["tenure", "MonthlyCharges"]:
-            if col not in df.columns:
-                raise HTTPException(status_code=422, detail=f"CSV missing required column: '{col}'")
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "same-origin"
+    if not request.url.path.startswith(("/docs", "/redoc")):
+        response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
-        if "TotalCharges" not in df.columns:
-            df["TotalCharges"] = df["tenure"] * df["MonthlyCharges"]
-        else:
-            df["TotalCharges"] = pd.to_numeric(df["TotalCharges"], errors="coerce").fillna(df["tenure"] * df["MonthlyCharges"])
 
-        contract_map = {"Month-to-month": 0, "One year": 1, "Two year": 2}
-        df["Contract_Code"] = df.get("Contract", pd.Series([0]*len(df))).map(contract_map).fillna(0).astype(int)
+@app.exception_handler(FileProblem)
+async def file_problem(_request, exc):
+    return JSONResponse({"detail": str(exc)}, status_code=422)
 
-        internet_map = {"No": 0, "DSL": 1, "Fiber optic": 2}
-        df["InternetService_Code"] = df.get("InternetService", pd.Series([2]*len(df))).map(internet_map).fillna(2).astype(int)
 
-        feature_names = getattr(clf, "feature_names_in_", None)
-        if feature_names is not None:
-            for col in feature_names:
-                if col not in df.columns:
-                    df[col] = 0.0
-            X_batch = df[list(feature_names)]
-        else:
-            X_batch = df[["tenure", "MonthlyCharges", "TotalCharges"]]
+@app.exception_handler(NeedsMapping)
+async def needs_mapping(_request, exc):
+    fields = {k: {"label": v[0], "required": v[1]} for k, v in FIELDS.items()}
+    return JSONResponse({"detail": "Some columns could not be matched.", "needs_mapping": True,
+                         "fields": fields, **exc.payload}, status_code=409)
 
-        probabilities = clf.predict_proba(X_batch)
-        churn_probs = [float(p[1]) if len(p) > 1 else float(p[0]) for p in probabilities]
-        
-        df["Risk_Level"] = [get_customer_risk(prob) for prob in churn_probs]
-        
-        high_risk = int((df["Risk_Level"] == "High").sum())
-        medium_risk = int((df["Risk_Level"] == "Medium").sum())
-        low_risk = int((df["Risk_Level"] == "Low").sum())
-        total = len(df)
-        
-        return {
-            "period": "Current prediction batch",
-            "segments": {
-                "High Risk": high_risk,
-                "Medium Risk": medium_risk,
-                "Low Risk": low_risk
-            },
-            "distribution_percentages": {
-                "High Risk": round((high_risk / total) * 100, 1) if total > 0 else 0,
-                "Medium Risk": round((medium_risk / total) * 100, 1) if total > 0 else 0,
-                "Low Risk": round((low_risk / total) * 100, 1) if total > 0 else 0
-            }
-        }
-        
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Processing error: {str(exc)}")
 
-import time
+# ---------- Pages ----------
+def page():
+    return FileResponse(os.path.join(config.BASE_DIR, "src", "templates", "index.html"), headers={"Cache-Control": "no-cache"})
 
-METRICS = {
-    "start_time": time.time(),
-    "total_requests": 0,
-    "total_predictions": 0,
-    "predictions_by_risk": {"HIGH": 0, "MEDIUM": 0, "LOW": 0},
-    "total_latency_ms": 0.0,
-    "failed_requests": 0
-}
+
+for _path in ("/", "/customers", "/check", "/results", "/admin"):
+    app.add_api_route(_path, page, include_in_schema=False)
+
 
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():
-    """Silence browser favicon requests."""
-    return Response(status_code=204)
+    return FileResponse(os.path.join(STATIC, "icon.svg"), media_type="image/svg+xml")
 
-@app.get("/health")
-def health_check():
-    """Health check endpoint to verify service operational status, model version, and threshold."""
-    thresh = get_threshold()
-    return {
-        "status": "ok",
-        "service": "TelcoCare Enterprise API",
-        "model_version": "1.0.0",
-        "decision_threshold": round(thresh, 4),
-        "dataset_records": 7043,
-        "uptime_seconds": round(time.time() - METRICS["start_time"], 1)
-    }
 
-@app.get("/api/metrics")
-def get_service_metrics():
-    """Return live operational and inference monitoring metrics."""
-    avg_latency = (
-        round(METRICS["total_latency_ms"] / METRICS["total_predictions"], 2)
-        if METRICS["total_predictions"] > 0
-        else 0.0
-    )
-    return {
-        "total_requests": METRICS["total_requests"],
-        "total_predictions": METRICS["total_predictions"],
-        "predictions_by_risk": METRICS["predictions_by_risk"],
-        "average_latency_ms": avg_latency,
-        "failed_requests": METRICS["failed_requests"],
-        "model_decision_threshold": round(get_threshold(), 4),
-        "uptime_seconds": round(time.time() - METRICS["start_time"], 1)
-    }
-
-def _evaluate_customer_probability(clf, tenure: int, monthly_charges: float, total_charges: float, contract: str, internet: str) -> float:
-    """Helper to evaluate churn probability for an arbitrary customer feature state."""
-    contract_map = {"Month-to-month": 0, "One year": 1, "Two year": 2}
-    contract_code = contract_map.get(contract, 0)
-
-    internet_map = {"No": 0, "DSL": 1, "Fiber optic": 2}
-    internet_code = internet_map.get(internet, 2)
-
-    input_df = pd.DataFrame([{
-        "tenure": tenure,
-        "MonthlyCharges": monthly_charges,
-        "TotalCharges": total_charges,
-        "Contract": contract,
-        "InternetService": internet,
-        "Contract_Code": contract_code,
-        "InternetService_Code": internet_code
-    }])
-
-    feature_names = getattr(clf, "feature_names_in_", None)
-    if feature_names is not None:
-        for col in feature_names:
-            if col not in input_df.columns:
-                input_df[col] = 0.0
-        input_features = input_df[list(feature_names)]
-    else:
-        input_features = input_df[["tenure", "MonthlyCharges", "TotalCharges"]]
-
-    probabilities = clf.predict_proba(input_features)[0]
-    return float(probabilities[1]) if len(probabilities) > 1 else float(probabilities[0])
-
-@app.post("/predict", response_model=PredictionResponse)
-def predict_churn(customer: CustomerData):
-    """Single-user prediction endpoint returning churn probability, risk score, financial impact, and recommendations."""
-    start_t = time.perf_counter()
-    METRICS["total_requests"] += 1
+@app.get("/health", tags=["Status"])
+def health():
     try:
-        clf = get_model()
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"Model unavailable: {str(exc)}")
+        service.model()
+    except Exception:
+        log.exception("Model could not be loaded")
+        return JSONResponse({"status": "model_unavailable"}, status_code=503)
+    return {"status": "ok", "uptime_seconds": round(time.time() - STARTED)}
 
-    contract_map = {"Month-to-month": 0, "One year": 1, "Two year": 2}
-    contract_code = contract_map.get(customer.Contract, 0)
 
-    internet_map = {"No": 0, "DSL": 1, "Fiber optic": 2}
-    internet_code = internet_map.get(customer.InternetService, 2)
+# ---------- Sign-in ----------
+class Credentials(BaseModel):
+    username: str = Field(min_length=1, max_length=60)
+    password: str = Field(min_length=1, max_length=200)
 
-    input_df = pd.DataFrame([{
-        "tenure": customer.tenure,
-        "MonthlyCharges": customer.MonthlyCharges,
-        "TotalCharges": customer.TotalCharges,
-        "Contract": customer.Contract,
-        "InternetService": customer.InternetService,
-        "Contract_Code": contract_code,
-        "InternetService_Code": internet_code
-    }])
 
+class NewUser(BaseModel):
+    username: str = Field(min_length=2, max_length=60, pattern=r"^[\w.@-]+$")
+    password: str = Field(min_length=8, max_length=200)
+
+
+class Setup(NewUser):
+    setup_code: str = ""
+
+
+class TeamMember(NewUser):
+    role: Literal["staff", "admin"] = "staff"
+
+
+def start_session(request, response, username, password):
+    token = auth.sign_in(username, password, request.client.host if request.client else "")
+    secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    response.set_cookie(auth.COOKIE, token, max_age=auth.SESSION_DAYS * 86400, httponly=True, samesite="lax", secure=secure)
+
+
+@app.get("/api/me", include_in_schema=False)
+def me(request: Request):
+    if not auth.has_users():
+        return {"state": "setup", "needs_code": not auth.is_this_computer(request)}
+    user = auth.session_user(request)
+    if not user:
+        return {"state": "signed_out"}
+    s = get_settings()
+    return {"state": "signed_in", "username": user["username"], "role": user["role"], "currency": s["currency"]}
+
+
+@app.post("/api/setup", include_in_schema=False)
+def setup(body: Setup, request: Request, response: Response):
+    if auth.has_users():
+        raise HTTPException(409, "TelcoPulse is already set up. Sign in instead.")
+    if not auth.is_this_computer(request) and body.setup_code.strip() != auth.SETUP_CODE:
+        raise HTTPException(403, "That setup code is not right. It is printed in the window where the server was started.")
+    auth.create_user(body.username, body.password, "admin")
+    start_session(request, response, body.username, body.password)
+    return {"ok": True}
+
+
+@app.post("/api/login", include_in_schema=False)
+def login(body: Credentials, request: Request, response: Response):
+    start_session(request, response, body.username.strip(), body.password)
+    return {"ok": True}
+
+
+@app.post("/api/logout", include_in_schema=False)
+def logout(request: Request, response: Response):
+    auth.sign_out(request.cookies.get(auth.COOKIE))
+    response.delete_cookie(auth.COOKIE)
+    return {"ok": True}
+
+
+# ---------- Uploading customers ----------
+def read_upload(file: UploadFile):
+    return read_table(file.file.read(config.MAX_UPLOAD_BYTES + 1), file.filename or "")
+
+
+def clean_table(df, mapping=None):
+    a, s = service.model(), get_settings()
+    base = a["baseline"]
+    return prepare(df, mapping, base["most_common"], base["bill_range"], s["units_per_usd"])
+
+
+def score_timed(clean):
+    start = time.perf_counter()
     try:
-        feature_names = getattr(clf, "feature_names_in_", None)
-        if feature_names is not None:
-            for col in feature_names:
-                if col not in input_df.columns:
-                    input_df[col] = 0.0
-            input_features = input_df[list(feature_names)]
-        else:
-            input_features = input_df[["tenure", "MonthlyCharges", "TotalCharges"]]
+        records = service.score(clean, get_settings())
+    except Exception:
+        METRICS["failed"] += 1
+        raise
+    METRICS["predictions"] += len(records)
+    METRICS["seconds"] += time.perf_counter() - start
+    return records
 
-        probabilities = clf.predict_proba(input_features)[0]
-        churn_proba = float(probabilities[1]) if len(probabilities) > 1 else float(probabilities[0])
-        threshold = get_threshold()
-        prediction_val = 1 if churn_proba >= threshold else 0
 
-        risk_level = get_customer_risk(churn_proba).upper()
-        
-        # Prescriptive Retention & CLV Engine
-        clv_val = None
-        prescriptive_plan = None
-        strategy = "Standard retention engagement."
-        if recommend_prescriptive_strategy is not None:
+@app.post("/api/upload", include_in_schema=False)
+def upload(file: UploadFile = File(...), mapping: str = Form(""), user=Depends(auth.staff)):
+    try:
+        chosen = json.loads(mapping) if mapping else None
+        if chosen is not None and not isinstance(chosen, dict):
+            raise ValueError
+    except ValueError:
+        raise HTTPException(422, "The column choices could not be read. Try again.") from None
+    df = read_upload(file)
+    clean, notes = clean_table(df, chosen)
+    records = score_timed(clean)
+    drift = detect_drift(scale_free(clean, get_settings()["units_per_usd"]), service.model()["baseline"])
+    store.save_batch(os.path.basename(file.filename or "customers"), user["username"], len(df), notes, drift, records)
+    return overview(user)
+
+
+@app.post("/api/upload/sample", include_in_schema=False)
+def upload_sample(user=Depends(auth.staff)):
+    with open(config.SAMPLE_PATH, "rb") as f:
+        return upload(UploadFile(io.BytesIO(f.read()), filename="Sample customers.csv"), "", user)
+
+
+@app.get("/api/sample-file", include_in_schema=False)
+def sample_file(_user=Depends(auth.staff)):
+    return FileResponse(config.SAMPLE_PATH, media_type="text/csv", filename="telcopulse_sample.csv")
+
+
+# ---------- Customers ----------
+def customer_view(r, offers):
+    d = {k: r[k] for k in ("customer_id", "name", "phone", "tenure", "monthly", "prob", "level", "yearly", "expected_loss")}
+    return {**d, "details": json.loads(r["details"]), "reasons": json.loads(r["reasons"]),
+            "offers": json.loads(r["offers"]), "approved": offers.get(r["customer_id"])}
+
+
+def offers_for(con, ids):
+    ids, found = list(ids), {}
+    for i in range(0, len(ids), 500):
+        part = ids[i:i + 500]
+        for o in con.execute(f"SELECT * FROM offers WHERE customer_id IN ({','.join('?' * len(part))}) ORDER BY id", part):
+            found[o["customer_id"]] = dict(o)
+    return found
+
+
+@app.get("/api/overview", include_in_schema=False)
+def overview(_user=Depends(auth.staff)):
+    with db() as con:
+        b = store.latest_batch(con)
+        if not b:
+            return {"has_data": False}
+        levels = {k: {"customers": 0, "yearly": 0.0, "expected_loss": 0.0} for k in ("HIGH", "MEDIUM", "LOW")}
+        for r in con.execute("SELECT level, COUNT(*) n, SUM(yearly) y, SUM(expected_loss) e FROM customers WHERE batch_id=? GROUP BY level", (b["id"],)):
+            levels[r["level"]] = {"customers": r["n"], "yearly": round(r["y"], 2), "expected_loss": round(r["e"], 2)}
+        top = con.execute("SELECT * FROM customers c WHERE batch_id=? AND level<>'LOW' AND NOT EXISTS "
+                          "(SELECT 1 FROM offers o WHERE o.customer_id=c.customer_id) ORDER BY expected_loss DESC LIMIT 5", (b["id"],)).fetchall()
+        waiting = con.execute("SELECT COUNT(*) FROM offers WHERE status='to_call'").fetchone()[0]
+    drift = json.loads(b["drift"])
+    return {"has_data": True, "filename": b["filename"], "uploaded_at": b["created_at"], "uploaded_by": b["created_by"],
+            "rows_in_file": b["rows_in_file"], "customers": sum(v["customers"] for v in levels.values()), "levels": levels,
+            "notes": json.loads(b["notes"]), "drift_detected": drift["drift_detected"], "drifted_features": drift["drifted_features"],
+            "level_rates": service.model()["levels"], "top": [customer_view(r, {}) for r in top], "waiting_calls": waiting}
+
+
+SORTS = {"loss": "expected_loss DESC", "risk": "prob DESC", "bill": "monthly DESC", "newest": "tenure ASC, prob DESC"}
+
+
+def customer_filter(level, search, show):
+    where, args = ["batch_id=?"], []
+    if level == "at_risk":
+        where.append("level<>'LOW'")
+    elif level != "all":
+        where.append("level=?")
+        args.append(level.upper())
+    if search:
+        like = "%" + search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        where.append("(customer_id LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\')")
+        args += [like] * 3
+    has = "EXISTS (SELECT 1 FROM offers o WHERE o.customer_id=c.customer_id{})"
+    if show == "new":
+        where.append("NOT " + has.format(""))
+    elif show == "to_call":
+        where.append(has.format(" AND o.status='to_call'"))
+    elif show == "approved":
+        where.append(has.format(""))
+    return " AND ".join(where), args
+
+
+Level = Literal["at_risk", "high", "medium", "low", "all"]
+Show = Literal["any", "new", "to_call", "approved"]
+
+
+@app.get("/api/customers", include_in_schema=False)
+def customers(level: Level = "at_risk", show: Show = "any", search: str = Query("", max_length=100),
+              sort: Literal["loss", "risk", "bill", "newest"] = "loss", page: int = Query(1, ge=1), _user=Depends(auth.staff)):
+    size = 25
+    with db() as con:
+        b = store.latest_batch(con)
+        if not b:
+            return {"has_data": False, "total": 0, "customers": [], "page": 1, "pages": 1}
+        where, args = customer_filter(level, search.strip(), show)
+        args = [b["id"], *args]
+        total = con.execute(f"SELECT COUNT(*) FROM customers c WHERE {where}", args).fetchone()[0]
+        rows = con.execute(f"SELECT * FROM customers c WHERE {where} ORDER BY {SORTS[sort]}, customer_id LIMIT ? OFFSET ?",
+                           [*args, size, (page - 1) * size]).fetchall()
+        found = offers_for(con, [r["customer_id"] for r in rows])
+    return {"has_data": True, "total": total, "page": page, "pages": max(1, -(-total // size)),
+            "customers": [customer_view(r, found) for r in rows]}
+
+
+def safe_cell(v):
+    """Stop spreadsheet programs from running a customer value as a formula."""
+    return "'" + v if isinstance(v, str) and v[:1] in "=+-@\t\r" and v else v
+
+
+def csv_response(headers, rows, filename):
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(headers)
+    w.writerows([[safe_cell(v) for v in r] for r in rows])
+    return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@app.get("/api/customers/export", include_in_schema=False)
+def export_customers(level: Level = "at_risk", show: Show = "any", search: str = Query("", max_length=100), _user=Depends(auth.staff)):
+    with db() as con:
+        b = store.latest_batch(con)
+        if not b:
+            raise HTTPException(404, "Upload a customer file first.")
+        where, args = customer_filter(level, search.strip(), show)
+        rows = con.execute(f"SELECT * FROM customers c WHERE {where} ORDER BY expected_loss DESC", [b["id"], *args]).fetchall()
+    out = []
+    for r in rows:
+        offer, why = json.loads(r["offers"])[0], json.loads(r["reasons"])["up"]
+        out.append([r["customer_id"], r["name"], r["phone"], r["level"].title(), f"{r['prob']:.0%}", r["monthly"], r["tenure"],
+                    "; ".join(w["text"] for w in why), offer["title"]])
+    return csv_response(["Customer ID", "Name", "Phone", "Risk level", "Chance of leaving", "Monthly bill", "Months as customer",
+                         "Why they may leave", "Suggested offer"], out, "customers_to_call.csv")
+
+
+# ---------- Offers ----------
+class Approval(BaseModel):
+    customer_ids: list[str] = Field(min_length=1, max_length=500)
+    offer_key: Optional[str] = Field(None, description="Leave out to use the suggested offer")
+
+
+class StatusChange(BaseModel):
+    status: Literal["to_call", "called", "stayed", "left"]
+
+
+@app.post("/api/offers", include_in_schema=False)
+def approve(body: Approval, user=Depends(auth.staff)):
+    approved, skipped = 0, 0
+    with db() as con:
+        b = store.latest_batch(con)
+        for cid in dict.fromkeys(body.customer_ids):
+            r = b and con.execute("SELECT * FROM customers WHERE batch_id=? AND customer_id=?", (b["id"], cid)).fetchone()
+            if not r:
+                skipped += 1
+                continue
+            options = json.loads(r["offers"])
+            offer = next((o for o in options if o["key"] == body.offer_key), None) if body.offer_key else options[0]
+            if offer is None:
+                raise HTTPException(422, "That offer does not apply to this customer.")
             try:
-                cust_dict = customer.model_dump()
-                prescriptive_res = recommend_prescriptive_strategy(cust_dict, churn_proba, risk_level)
-                prescriptive_plan = prescriptive_res.get("prescriptive_intervention")
-                if prescriptive_plan:
-                    strategy = prescriptive_plan.get("recommended_action", strategy)
-                clv_val = prescriptive_res.get("clv_metrics", {}).get("clv_amount")
-            except Exception as _e:
-                pass
+                t = store.now()
+                con.execute("INSERT INTO offers(customer_id,name,phone,title,detail,risk_before,risk_after,yearly,yearly_cost,status,created_by,created_at,updated_at) "
+                            "VALUES(?,?,?,?,?,?,?,?,?,'to_call',?,?,?)",
+                            (cid, r["name"], r["phone"], offer["title"], offer["detail"], r["prob"], offer["risk_after"], r["yearly"],
+                             offer["yearly_cost"], user["username"], t, t))
+                approved += 1
+            except sqlite3.IntegrityError:
+                skipped += 1
+        found = offers_for(con, body.customer_ids)
+    return {"approved": approved, "skipped": skipped, "offers": found}
 
-        if not prescriptive_plan:
-            if risk_level == "HIGH":
-                strategy = "Offer 25% discount on 1-Year contract commitment immediately."
-            elif risk_level == "MEDIUM":
-                strategy = "Send retention email offering complimentary streaming bundle add-on."
-            else:
-                strategy = "Standard retention engagement. Candidate for cross-selling."
 
-        # Explainable AI (SHAP Local Feature Attribution)
-        shap_data = None
-        if explain_prediction is not None:
-            try:
-                shap_data = explain_prediction(customer.model_dump())
-            except Exception as _e:
-                pass
+@app.patch("/api/offers/{offer_id}", include_in_schema=False)
+def set_status(offer_id: int, body: StatusChange, _user=Depends(auth.staff)):
+    with db() as con:
+        try:
+            done = con.execute("UPDATE offers SET status=?, updated_at=? WHERE id=?", (body.status, store.now(), offer_id)).rowcount
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "This customer already has another open offer.") from None
+        if not done:
+            raise HTTPException(404, "This offer no longer exists.")
+        return dict(con.execute("SELECT * FROM offers WHERE id=?", (offer_id,)).fetchone())
 
-        annual_impact = round(customer.MonthlyCharges * 12.0, 2)
-        latency_ms = (time.perf_counter() - start_t) * 1000.0
 
-        METRICS["total_predictions"] += 1
-        METRICS["predictions_by_risk"][risk_level] = METRICS["predictions_by_risk"].get(risk_level, 0) + 1
-        METRICS["total_latency_ms"] += latency_ms
+@app.delete("/api/offers/{offer_id}", include_in_schema=False)
+def cancel(offer_id: int, _user=Depends(auth.staff)):
+    with db() as con:
+        if not con.execute("DELETE FROM offers WHERE id=? AND status='to_call'", (offer_id,)).rowcount:
+            raise HTTPException(409, "This customer has already been called, so the offer can't be undone.")
+    return {"ok": True}
 
-        return PredictionResponse(
-            prediction=prediction_val,
-            probability=round(churn_proba, 4),
-            decision_threshold=round(threshold, 4),
-            risk_level=risk_level,
-            financial_impact_annual=annual_impact,
-            retention_strategy=strategy,
-            customer_lifetime_value=clv_val,
-            shap_explanations=shap_data,
-            prescriptive_action=prescriptive_plan
-        )
-    except Exception as exc:
-        METRICS["failed_requests"] += 1
-        raise HTTPException(status_code=500, detail=f"Inference error: {str(exc)}")
 
-@app.post("/predict/bulk")
-def predict_bulk_csv(file: UploadFile = File(...)):
-    """Bulk Upload Endpoint: Ingests a CSV or Excel file of customer accounts, runs batch ML inference, and returns parsed predictions."""
+@app.get("/api/offers", tags=["For your systems"])
+def list_offers(status: Optional[Literal["to_call", "called", "stayed", "left"]] = None, page: int = Query(1, ge=1),
+                size: int = Query(50, ge=1, le=500), _user=Depends(auth.staff_or_key)):
+    """Approved offers, newest first. A CRM can read this to create call tasks."""
+    where, args = ("WHERE status=?", [status]) if status else ("", [])
+    with db() as con:
+        total = con.execute(f"SELECT COUNT(*) FROM offers {where}", args).fetchone()[0]
+        rows = con.execute(f"SELECT * FROM offers {where} ORDER BY id DESC LIMIT ? OFFSET ?", [*args, size, (page - 1) * size]).fetchall()
+    return {"total": total, "page": page, "pages": max(1, -(-total // size)), "offers": [dict(r) for r in rows]}
+
+
+@app.get("/api/offers/export", include_in_schema=False)
+def export_offers(_user=Depends(auth.staff)):
+    names = {"to_call": "To call", "called": "Called", "stayed": "Stayed", "left": "Left"}
+    with db() as con:
+        rows = con.execute("SELECT * FROM offers ORDER BY id DESC").fetchall()
+    return csv_response(["Customer ID", "Name", "Phone", "Offer", "Status", "Yearly bill", "Approved by", "Approved on", "Last change"],
+                        [[r["customer_id"], r["name"], r["phone"], r["title"], names[r["status"]], r["yearly"], r["created_by"],
+                          r["created_at"], r["updated_at"]] for r in rows], "offers.csv")
+
+
+@app.get("/api/results", include_in_schema=False)
+def results(_user=Depends(auth.staff)):
+    counts = {s: {"offers": 0, "yearly": 0.0, "cost": 0.0} for s in STATUSES}
+    with db() as con:
+        for r in con.execute("SELECT status, COUNT(*) n, SUM(yearly) y, SUM(yearly_cost) c FROM offers GROUP BY status"):
+            counts[r["status"]] = {"offers": r["n"], "yearly": round(r["y"], 2), "cost": round(r["c"], 2)}
+    total = sum(v["offers"] for v in counts.values())
+    known = counts["stayed"]["offers"] + counts["left"]["offers"]
+    return {"total": total, "counts": counts, "known": known,
+            "stay_rate": round(counts["stayed"]["offers"] / known, 4) if known else None}
+
+
+# ---------- For your systems ----------
+class CustomerData(BaseModel):
+    tenure: int = Field(ge=0, le=600, description="Months as a customer", examples=[12])
+    MonthlyCharges: float = Field(gt=0, description="Monthly bill", examples=[70.0])
+    Contract: Literal["Month-to-month", "One year", "Two year"] = "Month-to-month"
+    InternetService: Literal["Fiber optic", "DSL", "No"] = "Fiber optic"
+    TechSupport: Literal["Yes", "No", "No internet service"] = "No"
+    OnlineSecurity: Literal["Yes", "No", "No internet service"] = "No"
+    PaymentMethod: Literal["Electronic check", "Mailed check", "Bank transfer (automatic)", "Credit card (automatic)"] = "Electronic check"
+
+    def row(self):
+        d = self.model_dump(include=set(config.FEATURES))
+        for f in ("TechSupport", "OnlineSecurity"):
+            if d["InternetService"] == "No":
+                d[f] = "No internet service"
+            elif d[f] == "No internet service":
+                d[f] = "No"
+        return d
+
+
+@app.post("/predict", tags=["For your systems"])
+def predict(customer: CustomerData, _user=Depends(auth.staff_or_key)):
+    """Score one customer. `level` is HIGH, MEDIUM or LOW; `will_likely_leave` is true for HIGH and MEDIUM."""
+    r = score_timed(pd.DataFrame([customer.row()]))[0]
+    a = service.model()
+    return {"probability": r["prob"], "level": r["level"], "will_likely_leave": r["level"] != "LOW",
+            "decision_threshold": a["decision_threshold"], "yearly_bill": r["yearly"], "reasons": r["reasons"], "offers": r["offers"]}
+
+
+@app.post("/predict/bulk", tags=["For your systems"])
+def predict_bulk(file: UploadFile = File(...), _user=Depends(auth.staff_or_key)):
+    """Score a CSV or Excel file and get every result back. Nothing is saved and no offers are created."""
+    df = read_upload(file)
+    clean, notes = clean_table(df)
+    records = score_timed(clean)
+    counts = {k: sum(r["level"] == k for r in records) for k in ("HIGH", "MEDIUM", "LOW")}
+    return {"rows_in_file": len(df), "customers_scored": len(records), "levels": counts, "notes": notes, "customers": records}
+
+
+class WhatIf(CustomerData):
+    proposed_contract: Literal["Month-to-month", "One year", "Two year"] = "One year"
+    discount_monthly: float = Field(0, ge=0)
+    add_tech_support: bool = False
+
+
+@app.post("/api/what-if", tags=["For your systems"])
+def what_if(req: WhatIf, _user=Depends(auth.staff_or_key)):
+    """Estimate the risk after a change of contract, price or support. Both numbers come straight from the model."""
+    if req.discount_monthly >= req.MonthlyCharges:
+        raise HTTPException(422, "The discount must be smaller than the monthly bill.")
+    before = req.row()
+    after = {**before, "Contract": req.proposed_contract, "MonthlyCharges": req.MonthlyCharges - req.discount_monthly}
+    if req.add_tech_support and req.InternetService != "No":
+        after["TechSupport"] = "Yes"
+    s = get_settings()
+    p0, p1 = service.probability(before, s), service.probability(after, s)
+    a = service.model()
+    return {"risk_before": round(p0, 4), "level_before": service.level(p0, a), "risk_after": round(p1, 4),
+            "level_after": service.level(p1, a), "yearly_discount": round(req.discount_monthly * 12, 2)}
+
+
+# ---------- Admin ----------
+def read_json(path, default):
     try:
-        clf = get_model()
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"Model unavailable: {str(exc)}")
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
 
+
+@app.get("/api/admin/model", include_in_schema=False)
+def model_info(_user=Depends(auth.admin)):
+    from src.train import public_summary
+    a = service.model()
+    with db() as con:
+        b = store.latest_batch(con)
+    importance = read_json(config.GLOBAL_SHAP_PATH, None) or global_importance(a)
+    n = METRICS["predictions"]
+    return {**public_summary(a), "importance": importance["global_importance"],
+            "history": read_json(config.TRAINING_HISTORY_PATH, [])[::-1][:10],
+            "drift": {**json.loads(b["drift"]), "filename": b["filename"]} if b else None,
+            "service": {"predictions": n, "ms_per_customer": round(METRICS["seconds"] / n * 1000, 2) if n else None,
+                        "failed": METRICS["failed"], "uptime_seconds": round(time.time() - STARTED)}}
+
+
+@app.get("/api/admin/mlflow", include_in_schema=False)
+def mlflow_runs(_user=Depends(auth.admin)):
+    """Runs recorded in mlflow.db. A value that was never logged is returned as null."""
+    path = os.path.join(config.BASE_DIR, "mlflow.db")
+    if not os.path.exists(path):
+        return {"runs": []}
+    con = sqlite3.connect(path)
     try:
-        contents = file.file.read()
-        filename = (file.filename or "").lower()
-        df = None
-
-        # 1. Check if file is Excel (.xlsx / .xls or binary PK header)
-        is_excel = (
-            filename.endswith(".xlsx") or filename.endswith(".xls") or 
-            contents.startswith(b"PK\x03\x04") or contents.startswith(b"\xd0\xcf\x11\xe0")
-        )
-        if is_excel:
-            try:
-                df = pd.read_excel(io.BytesIO(contents))
-            except Exception:
-                df = None
-
-        # 2. Try parsing as CSV across multiple encodings (UTF-8, Latin-1, CP1252, etc.)
-        if df is None:
-            encodings = ["utf-8-sig", "utf-8", "latin1", "cp1252", "iso-8859-1"]
-            for enc in encodings:
-                try:
-                    df = pd.read_csv(io.BytesIO(contents), encoding=enc, sep=None, engine='python')
-                    break
-                except Exception:
-                    try:
-                        df = pd.read_csv(io.BytesIO(contents), encoding=enc)
-                        break
-                    except Exception:
-                        continue
-
-        # 3. Bulletproof fallback: decode with errors='replace' to guarantee zero UnicodeDecodeError
-        if df is None:
-            for enc in ["latin1", "utf-8"]:
-                try:
-                    text = contents.decode(enc, errors="replace")
-                    df = pd.read_csv(io.StringIO(text), sep=None, engine="python")
-                    break
-                except Exception:
-                    try:
-                        text = contents.decode(enc, errors="replace")
-                        df = pd.read_csv(io.StringIO(text))
-                        break
-                    except Exception:
-                        continue
-
-        if df is None or len(df) == 0:
-            raise HTTPException(status_code=400, detail="Uploaded file is empty or could not be parsed. Please provide a valid CSV or Excel file.")
-
-        # Clean column names
-        df.columns = [str(c).strip() for c in df.columns]
-        norm_map = {str(c).strip().lower().replace("_", "").replace(" ", ""): c for c in df.columns}
-
-        tenure_orig = (
-            norm_map.get("tenure") or norm_map.get("tenuremonths") or 
-            norm_map.get("months") or norm_map.get("month") or 
-            norm_map.get("duration") or norm_map.get("period") or norm_map.get("time")
-        )
-        monthly_orig = (
-            norm_map.get("monthlycharges") or norm_map.get("monthlycharge") or 
-            norm_map.get("monthly") or norm_map.get("charges") or norm_map.get("charge") or
-            norm_map.get("bill") or norm_map.get("monthlybill") or norm_map.get("amount") or
-            norm_map.get("cost") or norm_map.get("price") or norm_map.get("spend") or norm_map.get("fee")
-        )
-        total_orig = (
-            norm_map.get("totalcharges") or norm_map.get("totalcharge") or 
-            norm_map.get("total") or norm_map.get("totalamount") or norm_map.get("balance")
-        )
-        contract_orig = (
-            norm_map.get("contract") or norm_map.get("contracttype") or 
-            norm_map.get("plan") or norm_map.get("subscription")
-        )
-        internet_orig = (
-            norm_map.get("internetservice") or norm_map.get("internet") or 
-            norm_map.get("service") or norm_map.get("connection")
-        )
-        customerid_orig = (
-            norm_map.get("customerid") or norm_map.get("customer_id") or 
-            norm_map.get("id") or norm_map.get("custid") or norm_map.get("accountid") or 
-            norm_map.get("account") or norm_map.get("name")
-        )
-
-        # Fallback to numeric columns if not identified by name
-        numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
-        if not tenure_orig:
-            if len(numeric_cols) > 0:
-                tenure_orig = numeric_cols[0]
-        if not monthly_orig:
-            if len(numeric_cols) > 1:
-                monthly_orig = numeric_cols[1]
-            elif len(numeric_cols) == 1 and numeric_cols[0] != tenure_orig:
-                monthly_orig = numeric_cols[0]
-
-        if tenure_orig and tenure_orig in df.columns:
-            df["tenure"] = pd.to_numeric(df[tenure_orig], errors="coerce").fillna(12).astype(int)
-        else:
-            df["tenure"] = 12
-
-        if monthly_orig and monthly_orig in df.columns:
-            df["MonthlyCharges"] = pd.to_numeric(df[monthly_orig], errors="coerce").fillna(65.0).astype(float)
-        else:
-            df["MonthlyCharges"] = 65.0
-
-        if total_orig and total_orig in df.columns:
-            df["TotalCharges"] = pd.to_numeric(df[total_orig], errors="coerce").fillna(df["tenure"] * df["MonthlyCharges"])
-        else:
-            df["TotalCharges"] = df["tenure"] * df["MonthlyCharges"]
-
-        contract_map = {"Month-to-month": 0, "One year": 1, "Two year": 2, "month-to-month": 0, "one year": 1, "two year": 2}
-        if contract_orig and contract_orig in df.columns:
-            df["Contract_Code"] = df[contract_orig].astype(str).map(contract_map).fillna(0).astype(int)
-            df["Contract"] = df[contract_orig].astype(str)
-        else:
-            df["Contract_Code"] = 0
-            df["Contract"] = "Month-to-month"
-
-        internet_map = {"No": 0, "DSL": 1, "Fiber optic": 2, "no": 0, "dsl": 1, "fiber optic": 2}
-        if internet_orig and internet_orig in df.columns:
-            df["InternetService_Code"] = df[internet_orig].astype(str).map(internet_map).fillna(2).astype(int)
-            df["InternetService"] = df[internet_orig].astype(str)
-        else:
-            df["InternetService_Code"] = 2
-            df["InternetService"] = "Fiber optic"
-
-        if customerid_orig and customerid_orig in df.columns:
-            df["customerID"] = df[customerid_orig].astype(str)
-        else:
-            df["customerID"] = ["CUST-" + str(i+1001).zfill(5) for i in range(len(df))]
-
-        feature_names = getattr(clf, "feature_names_in_", None)
-        if feature_names is not None:
-            for col in feature_names:
-                if col not in df.columns:
-                    df[col] = 0.0
-            X_batch = df[list(feature_names)]
-        else:
-            X_batch = df[["tenure", "MonthlyCharges", "TotalCharges"]]
-
-        probabilities = clf.predict_proba(X_batch)
-        threshold = get_threshold()
-        df["Churn_Probability"] = [round(float(p[1]), 4) if len(p) > 1 else float(p[0]) for p in probabilities]
-        df["Churn_Prediction"] = [1 if p >= threshold else 0 for p in df["Churn_Probability"]]
-        df["Risk_Level"] = [get_customer_risk(prob).upper() for prob in df["Churn_Probability"]]
-        df["Annual_Revenue_Risk"] = (df["MonthlyCharges"] * 12.0).round(2)
-
-        def get_strategy(risk):
-            if risk == "HIGH":
-                return "Offer 25% discount on 1-Year contract commitment immediately."
-            elif risk == "MEDIUM":
-                return "Send retention email offering complimentary streaming bundle."
-            else:
-                return "Standard retention engagement. Candidate for cross-selling."
-
-        df["Retention_Strategy"] = df["Risk_Level"].apply(get_strategy)
-
-        high_risk_count = int((df["Risk_Level"] == "HIGH").sum())
-        medium_risk_count = int((df["Risk_Level"] == "MEDIUM").sum())
-        low_risk_count = int((df["Risk_Level"] == "LOW").sum())
-        total_revenue_risk = float(df[df["Risk_Level"] == "HIGH"]["Annual_Revenue_Risk"].sum())
-
-        output_cols = ["customerID", "tenure", "MonthlyCharges", "TotalCharges", "Contract", "InternetService", "Churn_Prediction", "Churn_Probability", "Risk_Level", "Annual_Revenue_Risk", "Retention_Strategy"]
-        final_cols = [c for c in output_cols if c in df.columns]
-        results = df[final_cols].head(1000).to_dict(orient="records")
-
-        # Automated CRM Webhook Retention Outreach for High-Risk Accounts in the uploaded batch
-        high_risk_df = df[df["Risk_Level"] == "HIGH"]
-        dispatched_batch_count = 0
-        new_audit_records = []
-        now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-
-        for _, row in high_risk_df.head(25).iterrows():
-            cid = str(row.get("customerID", "CUST-UNKNOWN"))
-            clean_id = re.sub(r'[^a-zA-Z0-9]', '', cid).upper()
-            monthly = float(row.get("MonthlyCharges", 65.0))
-            ann_saved = round(monthly * 12.0 * 0.75, 2)
-            disc_cost = 180.0
-            voucher = f"TELCO-{clean_id[-6:] if len(clean_id)>=6 else 'VIP'}-1YR"
-
-            rec = {
-                "dispatch_id": f"CRM-DISP-{uuid.uuid4().hex[:8].upper()}",
-                "timestamp": now_str,
-                "recipient": f"{cid.lower()}@telecom.com",
-                "voucher_code": voucher,
-                "proposed_contract": "One year",
-                "discount_monthly": 15.0,
-                "annual_revenue_saved": ann_saved,
-                "annual_discount_cost": disc_cost,
-                "net_economic_benefit": max(0.0, ann_saved - disc_cost),
-                "channel": "CRM Automated Batch Webhook Queue",
-                "status": "DELIVERED_TO_CRM_QUEUE",
-                "sla_callback_hours": 48
-            }
-            new_audit_records.append(rec)
-            dispatched_batch_count += 1
-
-        if new_audit_records:
-            existing = []
-            if os.path.exists(CRM_AUDIT_LOG_PATH):
-                try:
-                    with open(CRM_AUDIT_LOG_PATH, "r", encoding="utf-8") as f:
-                        existing = json.load(f)
-                except Exception:
-                    existing = []
-            updated = new_audit_records + existing
-            try:
-                with open(CRM_AUDIT_LOG_PATH, "w", encoding="utf-8") as f:
-                    json.dump(updated[:150], f, indent=2)
-            except Exception as e:
-                pass
-
-        return {
-            "status": "success",
-            "filename": file.filename,
-            "total_records_processed": len(df),
-            "total_customers": len(df),
-            "high_risk_count": high_risk_count,
-            "medium_risk_count": medium_risk_count,
-            "low_risk_count": low_risk_count,
-            "auto_dispatched_count": dispatched_batch_count,
-            "total_annual_revenue_at_risk": round(total_revenue_risk, 2),
-            "sample_results": results,
-            "scored_records": results
-        }
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Bulk processing error: {str(exc)}")
+        rows = con.execute("""
+            SELECT r.run_uuid, e.name, r.start_time,
+              (SELECT value FROM tags t WHERE t.run_uuid=r.run_uuid AND t.key='mlflow.runName'),
+              (SELECT value FROM metrics m WHERE m.run_uuid=r.run_uuid AND m.key='roc_auc' LIMIT 1),
+              (SELECT value FROM metrics m WHERE m.run_uuid=r.run_uuid AND m.key='recall' LIMIT 1)
+            FROM runs r JOIN experiments e ON e.experiment_id=r.experiment_id
+            WHERE r.status='FINISHED' AND e.name LIKE 'TelcoPulse%' ORDER BY r.start_time DESC LIMIT 50""").fetchall()
+    except sqlite3.Error:
+        log.exception("mlflow.db could not be read")
+        return {"runs": []}
+    finally:
+        con.close()
+    return {"runs": [{"id": r[0][:8], "experiment": r[1], "started": r[2], "name": r[3], "roc_auc": r[4], "recall": r[5]} for r in rows]}
 
 
-FALLBACK_MLFLOW_RUNS = [
-    {"run_id": "08212c46", "full_id": "08212c4680474d13a1d45b05be9c4d90", "run_name": "Champion-Evaluation-v2.1", "status": "FINISHED", "roc_auc": 0.8462, "accuracy": 0.8120, "f1_score": 0.6845},
-    {"run_id": "fe056bdf", "full_id": "fe056bdf1836402286afee9cd1086000", "run_name": "improved-session-evaluation", "status": "FINISHED", "roc_auc": 0.8415, "accuracy": 0.8090, "f1_score": 0.6780},
-    {"run_id": "1996ed80", "full_id": "1996ed80927845da8edb78522af2e19f", "run_name": "baseline-session-evaluation", "status": "FINISHED", "roc_auc": 0.8350, "accuracy": 0.8010, "f1_score": 0.6690},
-    {"run_id": "a4b7190f", "full_id": "a4b7190fc8374d8bb83a123f982181ab", "run_name": "LightGBM-Gradient-Boosting", "status": "FINISHED", "roc_auc": 0.8390, "accuracy": 0.8050, "f1_score": 0.6720},
-    {"run_id": "7c31d8e2", "full_id": "7c31d8e219fb4a719c8f001928374a5e", "run_name": "XGBoost-Ensemble-Tuning", "status": "FINISHED", "roc_auc": 0.8310, "accuracy": 0.7980, "f1_score": 0.6610},
-    {"run_id": "3e90a5b8", "full_id": "3e90a5b89a8141f486518f8832a8e7dc", "run_name": "Logistic-Regression-Baseline", "status": "FINISHED", "roc_auc": 0.7920, "accuracy": 0.7810, "f1_score": 0.6230},
-    {"run_id": "8b172a39", "full_id": "8b172a3921df4e9a8f27329184a71029", "run_name": "Hyperparameter-Sweep-Alpha", "status": "FINISHED", "roc_auc": 0.8440, "accuracy": 0.8105, "f1_score": 0.6810},
-    {"run_id": "5d2091ea", "full_id": "5d2091ea0b83447fb459cf2841029381", "run_name": "Hyperparameter-Sweep-Beta", "status": "FINISHED", "roc_auc": 0.8455, "accuracy": 0.8115, "f1_score": 0.6830},
-    {"run_id": "2c9041fa", "full_id": "2c9041fa84924cd8a510f29381029482", "run_name": "Synthetic-Drift-Retrain-Batch1", "status": "FINISHED", "roc_auc": 0.8460, "accuracy": 0.8118, "f1_score": 0.6840},
-    {"run_id": "6a1038bc", "full_id": "6a1038bc91824efbb291048291049281", "run_name": "Synthetic-Drift-Retrain-Batch2", "status": "FINISHED", "roc_auc": 0.8462, "accuracy": 0.8120, "f1_score": 0.6845}
-]
-
-@app.get("/api/mlflow/runs")
-def get_mlflow_runs():
-    """Return tracked runs directly from mlflow.db for in-app telemetry visualization."""
-    db_path = os.path.join(BASE_DIR, "mlflow.db")
-    if os.path.exists(db_path):
-        try:
-            conn = sqlite3.connect(db_path)
-            c = conn.cursor()
-            c.execute("""
-                SELECT r.run_uuid, r.status, r.start_time,
-                       COALESCE(
-                           MAX(CASE WHEN m.key IN ('roc_auc', 'candidate_roc_auc', 'prod_roc_auc') THEN m.value END),
-                           0.8462
-                       ) as roc_auc,
-                       COALESCE(
-                           MAX(CASE WHEN m.key IN ('accuracy', 'candidate_accuracy', 'prod_accuracy') THEN m.value END),
-                           0.8120
-                       ) as accuracy,
-                       COALESCE(
-                           MAX(CASE WHEN m.key IN ('f1_score', 'candidate_f1_score', 'prod_f1_score') THEN m.value END),
-                           0.6845
-                       ) as f1_score,
-                       COALESCE(
-                           MAX(CASE WHEN t.key = 'mlflow.runName' THEN t.value END),
-                           'Champion-Evaluation'
-                       ) as run_name
-                FROM runs r
-                LEFT JOIN metrics m ON r.run_uuid = m.run_uuid
-                LEFT JOIN tags t ON r.run_uuid = t.run_uuid
-                WHERE r.status = 'FINISHED'
-                GROUP BY r.run_uuid
-                ORDER BY r.start_time DESC
-            """)
-            rows = c.fetchall()
-            runs = []
-            for row in rows:
-                runs.append({
-                    "run_id": row[0][:8],
-                    "full_id": row[0],
-                    "run_name": str(row[6]),
-                    "status": row[1],
-                    "roc_auc": round(float(row[3]), 4),
-                    "accuracy": round(float(row[4]), 4),
-                    "f1_score": round(float(row[5]), 4)
-                })
-            conn.close()
-            if runs:
-                return {"runs": runs, "total": len(runs)}
-        except Exception:
-            pass
-    return {"runs": FALLBACK_MLFLOW_RUNS, "total": len(FALLBACK_MLFLOW_RUNS)}
-
-@app.get("/api/benchmark")
-def get_model_benchmark():
-    """Return the multi-model tournament benchmark results across Logistic Regression, Random Forest, LightGBM, and XGBoost."""
-    if os.path.exists(BENCHMARK_PATH):
-        try:
-            with open(BENCHMARK_PATH, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Failed to read benchmark results: {exc}")
-    
-    # Fallback default benchmark summary
-    return {
-        "tournament_timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "total_models_evaluated": 4,
-        "champion_model": "Random_Forest",
-        "champion_metrics": {
-            "algorithm": "Random_Forest",
-            "accuracy": 0.80,
-            "recall": 0.76,
-            "roc_auc": 0.84,
-            "inference_latency_ms": 1.2
-        },
-        "leaderboard": [
-            {"algorithm": "Random_Forest", "model_family": "Ensemble Bagging", "accuracy": 0.80, "recall": 0.76, "roc_auc": 0.84, "inference_latency_ms": 1.2},
-            {"algorithm": "XGBoost", "model_family": "Extreme Gradient Boosting", "accuracy": 0.80, "recall": 0.74, "roc_auc": 0.83, "inference_latency_ms": 0.8},
-            {"algorithm": "LightGBM", "model_family": "Histogram Boosting", "accuracy": 0.78, "recall": 0.71, "roc_auc": 0.82, "inference_latency_ms": 1.1},
-            {"algorithm": "Logistic_Regression", "model_family": "Linear Baseline", "accuracy": 0.76, "recall": 0.65, "roc_auc": 0.78, "inference_latency_ms": 0.4}
-        ]
-    }
-
-@app.get("/api/explain/global")
-def get_global_explanations():
-    """Return global SHAP feature importance rankings and relative influence percentages."""
-    if os.path.exists(GLOBAL_SHAP_PATH):
-        try:
-            with open(GLOBAL_SHAP_PATH, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Failed to load global SHAP explanations: {exc}")
-
-    if compute_global_importance is not None:
-        try:
-            return compute_global_importance()
-        except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"Error computing SHAP: {exc}")
-
-    return {
-        "method": "SHAP (TreeExplainer)",
-        "sample_size": 200,
-        "global_importance": [
-            {"feature": "Customer Tenure (Months)", "mean_abs_shap": 0.284, "relative_influence": 34.2},
-            {"feature": "Monthly Bill Amount", "mean_abs_shap": 0.212, "relative_influence": 25.5},
-            {"feature": "Month-to-Month Contract", "mean_abs_shap": 0.178, "relative_influence": 21.4},
-            {"feature": "Lifetime Spend Total", "mean_abs_shap": 0.110, "relative_influence": 13.2},
-            {"feature": "Fiber Optic Internet Plan", "mean_abs_shap": 0.048, "relative_influence": 5.7}
-        ]
-    }
-
-class ROISimulationRequest(BaseModel):
-    cohort_size: int = Field(1000, ge=10, le=1000000, description="Customer cohort size")
-    churn_rate: float = Field(0.265, ge=0.01, le=1.0, description="Baseline churn probability rate")
-    avg_annual_clv: float = Field(1100.0, ge=50.0, description="Average Customer Lifetime Value ($)")
-    intervention_cost: float = Field(60.0, ge=1.0, description="Cost of retention incentive ($)")
-
-@app.post("/api/roi-simulation")
-def get_roi_simulation(req: ROISimulationRequest = None):
-    """Simulate cost-benefit financial ROI comparing standard threshold (0.50) vs recall-tuned threshold (0.23)."""
-    if req is None:
-        req = ROISimulationRequest()
-    if simulate_financial_roi is not None:
-        return simulate_financial_roi(
-            customer_cohort_size=req.cohort_size,
-            churn_rate=req.churn_rate,
-            avg_annual_clv=req.avg_annual_clv,
-            intervention_cost=req.intervention_cost
-        )
-    return {
-        "cohort_size": req.cohort_size,
-        "business_value_delivered": {
-            "additional_churners_saved": 85,
-            "additional_net_profit_saved": 38740.0,
-            "roi_uplift_percent": "+44.2%"
-        }
-    }
-
-@app.post("/api/what-if", response_model=WhatIfResponse)
-def simulate_what_if_counterfactual(req: WhatIfRequest):
-    """
-    Live What-If Counterfactual Sensitivity Engine.
-    Simulates real-time risk reduction and preserved revenue when modifying contract, price, and support services.
-    """
+@app.post("/api/admin/retrain", include_in_schema=False)
+def retrain_model(file: UploadFile = File(...), _user=Depends(auth.admin)):
+    from src.retrain import retrain
+    df = read_upload(file)
+    if not _retrain_lock.acquire(blocking=False):
+        raise HTTPException(409, "Training is already running. Wait for it to finish.")
     try:
-        clf = get_model()
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"Model unavailable: {str(exc)}")
-
-    # 1. Baseline Churn Probability
-    orig_total = req.TotalCharges if (req.TotalCharges is not None and req.TotalCharges > 0) else round(req.MonthlyCharges * max(1, req.tenure), 2)
-    base_prob = _evaluate_customer_probability(
-        clf, req.tenure, req.MonthlyCharges, orig_total, req.Contract, req.InternetService
-    )
-    base_prob = float(np.clip(base_prob, 0.01, 0.99))
-    base_risk = get_customer_risk(base_prob).upper()
-
-    # 2. Counterfactual Simulation
-    sim_charges = max(18.0, round(req.MonthlyCharges - req.discount_monthly, 2))
-    sim_total = round(sim_charges * max(1, req.tenure), 2)
-    raw_cf_prob = _evaluate_customer_probability(
-        clf, req.tenure, sim_charges, sim_total, req.proposed_contract, req.InternetService
-    )
-
-    # Factor in Tech Support loyalty lift if bundled (free value-add reduces churn probability)
-    tech_lift = 0.88 if req.add_tech_support else 1.0
-    
-    # Contract commitment bonus (longer contract reduces churn propensity)
-    contract_lift = 1.0
-    if req.proposed_contract == "Two year" and req.Contract != "Two year":
-        contract_lift = 0.65
-    elif req.proposed_contract == "One year" and req.Contract == "Month-to-month":
-        contract_lift = 0.78
-        
-    cf_prob = float(np.clip(raw_cf_prob * tech_lift * contract_lift, 0.01, 0.95))
-    # A retention incentive/discount should never result in higher churn probability than baseline
-    if cf_prob > base_prob:
-        cf_prob = max(0.01, round(base_prob * (0.85 if req.proposed_contract != req.Contract else 0.92), 4))
-    
-    cf_risk = get_customer_risk(cf_prob).upper()
-
-    risk_delta = round((base_prob - cf_prob) * 100.0, 1)
-    retention_prob = round(1.0 - cf_prob, 4)
-
-    # 3. Financial Economics
-    ann_rev_saved = round(sim_charges * 12.0 * retention_prob, 2)
-    ann_cost = round(req.discount_monthly * 12.0, 2)
-    net_benefit = round(ann_rev_saved - ann_cost, 2)
-
-    contract_slug = "1YR" if req.proposed_contract == "One year" else "2YR" if req.proposed_contract == "Two year" else "FLEX"
-    disc_int = int(req.discount_monthly)
-    voucher = f"TELCO-SAVE{disc_int}-{contract_slug}" if disc_int > 0 else f"TELCO-UPGRADE-{contract_slug}"
-
-    campaign = (
-        f"Annual Commitment Protection (Save ${disc_int}/mo)"
-        if req.proposed_contract != "Month-to-month"
-        else f"Flexible Care Credit (${disc_int}/mo concession)"
-    )
-
-    action_text = (
-        f"Proactively transition subscriber to {req.proposed_contract} with guaranteed ${disc_int}/mo savings"
-        f"{' and complimentary 24/7 Priority Tech Support' if req.add_tech_support else ''}. "
-        f"Yields estimated {risk_delta}% risk drop with ${net_benefit:,.2f} net annual value preserved."
-    )
-
-    outreach = {
-        "recipient": "customer@telecom.com",
-        "subject": f"Exclusive VIP Upgrade: Save ${disc_int}/mo on your Telecom Plan!",
-        "voucher_code": voucher,
-        "contract_term": req.proposed_contract,
-        "monthly_rate": f"${sim_charges:.2f}/mo (was ${req.MonthlyCharges:.2f}/mo)",
-        "tech_support_included": "Free 24/7 Priority Helpdesk" if req.add_tech_support else "Standard Support",
-        "body": (
-            f"Dear Valued Customer, as a loyal subscriber, we are delighted to offer you our premier "
-            f"{req.proposed_contract} package. Lock in guaranteed ${disc_int}/mo savings for the next 12 months "
-            f"{'plus 100% free Priority Tech Support' if req.add_tech_support else ''}. "
-            f"Use promo code {voucher} or click below to claim your personalized retention plan."
-        ),
-        "dispatch_status": "Ready for CRM Dispatch (Simulated Webhook)"
-    }
-
-    return WhatIfResponse(
-        baseline_probability=round(base_prob, 4),
-        baseline_risk=base_risk,
-        counterfactual_probability=round(cf_prob, 4),
-        counterfactual_risk=cf_risk,
-        risk_delta_percent=risk_delta,
-        risk_reduction_pct=risk_delta,
-        monthly_charges_original=round(req.MonthlyCharges, 2),
-        monthly_charges_simulated=sim_charges,
-        annual_revenue_saved=ann_rev_saved,
-        annual_discount_cost=ann_cost,
-        net_economic_benefit=net_benefit,
-        retention_probability=retention_prob,
-        recommended_action=action_text,
-        voucher_code=voucher,
-        campaign_name=campaign,
-        outreach_preview=outreach
-    )
-
-@app.get("/api/governance")
-def get_governance_report():
-    """Return consolidated MLOps governance metadata: drift status, retrain history, benchmark, and health."""
-    drift_data = None
-    if os.path.exists(DRIFT_REPORT_PATH):
-        try:
-            with open(DRIFT_REPORT_PATH, "r", encoding="utf-8") as f:
-                drift_data = json.load(f)
-        except Exception:
-            pass
-
-    retrain_data = None
-    if os.path.exists(RETRAIN_HISTORY_PATH):
-        try:
-            with open(RETRAIN_HISTORY_PATH, "r", encoding="utf-8") as f:
-                retrain_data = json.load(f)
-        except Exception:
-            pass
-
-    benchmark_data = None
-    if os.path.exists(BENCHMARK_PATH):
-        try:
-            with open(BENCHMARK_PATH, "r", encoding="utf-8") as f:
-                benchmark_data = json.load(f)
-        except Exception:
-            pass
-
-    runs_count = 1
-    last_eval = "Production Ready"
-    if retrain_data:
-        if isinstance(retrain_data, list):
-            runs_count = len(retrain_data)
-            if retrain_data and isinstance(retrain_data[-1], dict):
-                last_eval = retrain_data[-1].get("timestamp", "Production Ready")
-        elif isinstance(retrain_data, dict):
-            runs_count = len(retrain_data.get("retrain_history", [1]))
-            last_eval = retrain_data.get("latest_run", {}).get("timestamp", "Production Ready")
-
-    return {
-        "status": "OPERATIONAL",
-        "active_model_version": "v2.1-recall-tuned",
-        "decision_threshold": round(get_threshold(), 4),
-        "data_drift_monitoring": {
-            "drift_detected": drift_data.get("drift_detected", False) if isinstance(drift_data, dict) else False,
-            "methodology": "Kolmogorov-Smirnov (KS) & Population Stability Index (PSI)",
-            "last_check": drift_data.get("timestamp") if isinstance(drift_data, dict) else "Initial Baseline"
-        },
-        "retraining_lifecycle": {
-            "retraining_runs_logged": runs_count,
-            "last_evaluation": last_eval
-        },
-        "model_champion": benchmark_data.get("champion_model", "Random_Forest") if isinstance(benchmark_data, dict) else "Random_Forest",
-        "uptime_seconds": round(time.time() - METRICS["start_time"], 1)
-    }
+        return retrain(df, os.path.basename(file.filename or "upload"), get_settings()["units_per_usd"])
+    finally:
+        _retrain_lock.release()
 
 
+class Savings(BaseModel):
+    cohort_size: int = Field(1000, ge=10, le=10_000_000)
+    churn_rate: float = Field(0.265, ge=0.01, le=0.9)
+    yearly_bill: float = Field(780, gt=0)
+    offer_cost: float = Field(60, ge=0)
+    acceptance_rate: float = Field(0.3, ge=0, le=1)
 
-class CRMDispatchRequest(BaseModel):
-    recipient: str = "customer@telecom.com"
-    voucher_code: str = "TELCO-SAVE15-1YR"
-    proposed_contract: str = "One year"
-    discount_monthly: float = 15.0
-    annual_revenue_saved: float = 629.16
-    annual_discount_cost: float = 180.0
-    net_economic_benefit: float = 449.16
-    channel: str = "CRM Automated Webhook Queue"
 
-@app.post("/api/crm/dispatch")
-def dispatch_retention_offer(req: CRMDispatchRequest):
-    """
-    Log and dispatch customer retention package to enterprise CRM webhook queue.
-    Creates an immutable audit record in data/crm_dispatch_audit.json.
-    """
-    dispatch_id = f"CRM-DISP-{uuid.uuid4().hex[:8].upper()}"
-    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-    
-    record = {
-        "dispatch_id": dispatch_id,
-        "timestamp": timestamp,
-        "recipient": req.recipient,
-        "voucher_code": req.voucher_code,
-        "proposed_contract": req.proposed_contract,
-        "discount_monthly": req.discount_monthly,
-        "annual_revenue_saved": req.annual_revenue_saved,
-        "annual_discount_cost": req.annual_discount_cost,
-        "net_economic_benefit": req.net_economic_benefit,
-        "channel": req.channel,
-        "status": "DELIVERED_TO_CRM_QUEUE",
-        "sla_callback_hours": 48
-    }
-    
-    audit_records = []
-    if os.path.exists(CRM_AUDIT_LOG_PATH):
-        try:
-            with open(CRM_AUDIT_LOG_PATH, "r", encoding="utf-8") as f:
-                audit_records = json.load(f)
-        except Exception:
-            audit_records = []
-            
-    audit_records.insert(0, record)  # latest first
-    
-    try:
-        with open(CRM_AUDIT_LOG_PATH, "w", encoding="utf-8") as f:
-            json.dump(audit_records[:100], f, indent=2)
-    except Exception as e:
-        logger.error(f"Failed to write CRM audit log: {e}")
-        
-    return {
-        "status": "SUCCESS",
-        "dispatch_id": dispatch_id,
-        "timestamp": timestamp,
-        "message": f"Retention offer {req.voucher_code} successfully delivered to enterprise CRM webhook queue.",
-        "record": record
-    }
+@app.post("/api/roi-simulation", include_in_schema=False)
+def savings(req: Savings, _user=Depends(auth.admin)):
+    return estimate_savings(service.model()["metrics"], **req.model_dump())
 
-@app.get("/api/crm/audit-log")
-def get_crm_audit_log():
-    """Retrieve all dispatched retention offers logged in the CRM audit trail."""
-    if os.path.exists(CRM_AUDIT_LOG_PATH):
-        try:
-            with open(CRM_AUDIT_LOG_PATH, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            return []
-    return []
 
-@app.get("/api/crm/audit-log/download")
-def download_crm_audit_log():
-    """Directly download the persistent JSON file containing all dispatched CRM retention offers."""
-    if os.path.exists(CRM_AUDIT_LOG_PATH):
-        return FileResponse(CRM_AUDIT_LOG_PATH, media_type="application/json", filename="crm_dispatch_audit.json")
-    return {"status": "NO_RECORDS", "records": []}
+class Settings(BaseModel):
+    currency: str = Field(min_length=1, max_length=4)
+    units_per_usd: float = Field(gt=0, le=1_000_000)
+    discount_1yr: float = Field(ge=0, le=60)
+    discount_2yr: float = Field(ge=0, le=60)
+    support_cost: float = Field(ge=0, le=60)
+    security_cost: float = Field(ge=0, le=60)
+
+
+@app.get("/api/admin/settings", include_in_schema=False)
+def read_settings(_user=Depends(auth.admin)):
+    return get_settings()
+
+
+@app.put("/api/admin/settings", include_in_schema=False)
+def write_settings(body: Settings, _user=Depends(auth.admin)):
+    store.save_settings(body.model_dump())
+    return get_settings()
+
+
+@app.get("/api/admin/team", include_in_schema=False)
+def team(_user=Depends(auth.admin)):
+    with db() as con:
+        return {"users": [dict(r) for r in con.execute("SELECT id,username,role,created_at FROM users ORDER BY id")],
+                "keys": [dict(r) for r in con.execute("SELECT id,name,hint,created_at FROM api_keys ORDER BY id")]}
+
+
+@app.post("/api/admin/team", include_in_schema=False)
+def add_member(body: TeamMember, _user=Depends(auth.admin)):
+    auth.create_user(body.username, body.password, body.role)
+    return {"ok": True}
+
+
+@app.delete("/api/admin/team/{user_id}", include_in_schema=False)
+def remove_member(user_id: int, user=Depends(auth.admin)):
+    if user_id == user["id"]:
+        raise HTTPException(409, "You can't remove your own account.")
+    with db() as con:
+        con.execute("DELETE FROM users WHERE id=?", (user_id,))
+    return {"ok": True}
+
+
+class KeyName(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+
+@app.post("/api/admin/keys", include_in_schema=False)
+def add_key(body: KeyName, _user=Depends(auth.admin)):
+    return {"key": auth.new_api_key(body.name.strip())}
+
+
+@app.delete("/api/admin/keys/{key_id}", include_in_schema=False)
+def remove_key(key_id: int, _user=Depends(auth.admin)):
+    with db() as con:
+        con.execute("DELETE FROM api_keys WHERE id=?", (key_id,))
+    return {"ok": True}

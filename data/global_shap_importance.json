@@ -1,21 +1,41 @@
 {
-  "method": "SHAP (TreeExplainer)",
-  "sample_size": 24,
+  "method": "SHAP",
+  "sample_size": 1500,
   "global_importance": [
     {
-      "feature": "Customer Tenure (Months)",
-      "mean_abs_shap": 0.1618,
-      "relative_influence": 40.4
+      "feature": "Contract type",
+      "mean_abs_shap": 0.7724,
+      "relative_influence": 27.6
     },
     {
-      "feature": "Monthly Bill Amount",
-      "mean_abs_shap": 0.1568,
-      "relative_influence": 39.17
+      "feature": "Time as a customer",
+      "mean_abs_shap": 0.5994,
+      "relative_influence": 21.4
     },
     {
-      "feature": "Lifetime Spend Total",
-      "mean_abs_shap": 0.0818,
-      "relative_influence": 20.43
+      "feature": "Monthly bill",
+      "mean_abs_shap": 0.4531,
+      "relative_influence": 16.2
+    },
+    {
+      "feature": "Online security",
+      "mean_abs_shap": 0.3066,
+      "relative_influence": 10.9
+    },
+    {
+      "feature": "Tech support",
+      "mean_abs_shap": 0.2845,
+      "relative_influence": 10.2
+    },
+    {
+      "feature": "Payment method",
+      "mean_abs_shap": 0.1994,
+      "relative_influence": 7.1
+    },
+    {
+      "feature": "Internet service",
+      "mean_abs_shap": 0.1847,
+      "relative_influence": 6.6
     }
   ]
 }

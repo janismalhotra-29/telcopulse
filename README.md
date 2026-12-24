@@ -1,267 +1,147 @@
-# Explainable MLOps & Prescriptive Customer Retention Platform 🎓🚀
+# TelcoPulse
 
-### Final Year Capstone Project
-**Title:** *An Explainable MLOps Framework for Proactive Customer Retention with Statistical Drift Detection, Multi-Model Benchmarking, and Prescriptive Decision Support*
+TelcoPulse helps a telecom company keep its customers. Upload a customer list and it shows who is likely to leave, why, and what to offer them.
 
----
+## Start it
 
-## 🌟 Executive Summary & Research Motivation
+You need Python 3.13. In the project folder on Windows:
 
-Standard academic machine learning projects often stop at training a binary classifier on a static CSV file and reporting accuracy or F1-score. In enterprise industry and rigorous academic evaluation, **predicting customer churn alone provides zero business value unless paired with interpretability, operational governance, and economic decision support**.
-
-This project upgrades the standard customer retention problem into an **enterprise-grade, production-tested MLOps ecosystem** combining:
-1. **Multi-Model Tournament & Bayesian Optimization**: Comparing Linear, Bagging, and Histogram/Gradient-Boosted architectures (**Logistic Regression, Random Forest, LightGBM, XGBoost**) tracked in MLflow.
-2. **Explainable AI (XAI)**: Leveraging Game Theory and **SHAP (SHapley Additive exPlanations)** TreeExplainer to break the "black-box" model and explain the exact drivers of churn for every individual customer.
-3. **Prescriptive Decision Support & Financial Cost-Benefit Modeling**: Calculating **Customer Lifetime Value (CLV)**, recommending root-cause retention campaigns, and calculating net ROI savings ($38,740 net gain per 1,000 subscribers).
-4. **End-to-End MLOps Observability & Continuous Retraining**: Automated **Kolmogorov-Smirnov (KS) test** and **Population Stability Index (PSI)** data drift detection, automated holdout-benchmarked model promotion, Docker containerization, and automated CI/CD.
-
----
-
-## 🔄 Complete MLOps Lifecycle
-
-```
-BUILD ──► BENCHMARK ──► EXPLAIN ──► DEPLOY ──► MONITOR ──► MAINTAIN
-```
-
-| Lifecycle Stage | Implementation Module | Core Scientific & Engineering Principles |
-| :--- | :--- | :--- |
-| **BENCHMARK** | `src/benchmark.py` | Multi-model tournament (Logistic Regression, Random Forest, LightGBM, XGBoost) + MLflow tracking |
-| **BUILD & CALIBRATE** | `src/train.py` | Scikit-Learn Pipelines (`ColumnTransformer`), Precision-Recall threshold tuning targeting **Recall $\ge 0.75$** |
-| **EXPLAIN (XAI)** | `src/explain.py` | Local and global SHAP (SHapley Additive exPlanations) TreeExplainer feature attributions |
-| **PRESCRIBE & VALUE** | `src/prescriptive.py` | Customer Lifetime Value (CLV) calculation, prescriptive campaign policies, and financial ROI simulator |
-| **DEPLOY & SERVE** | `src/app.py`, `Dockerfile` | FastAPI REST microservice, Pydantic type validation, Uvicorn ASGI runtime, 3D WebGL dashboard |
-| **MONITOR & GOVERN** | `src/drift.py` | Two-sample Kolmogorov-Smirnov (KS) numerical drift test ($p < 0.05$) & Population Stability Index (PSI) |
-| **MAINTAIN & RETRAIN** | `src/retrain.py` | Automated candidate retraining, validation benchmarking against production champion, automated promotion |
-| **VERIFY & TEST** | `tests/` | **25/25 automated Pytest unit and integration tests** |
-
----
-
-## 🏗 System Architecture
-
-```
-                       +-------------------------------+
-                       |      data/raw_churn_data      |
-                       +---------------+---------------+
-                                       |
-                                       v
-                       +-------------------------------+
-                       |       src/benchmark.py        | <--- Multi-Model Tournament
-                       |  (LR, RF, LightGBM, XGBoost)  |      (Tracked in MLflow)
-                       +---------------+---------------+
-                                       |
-                                       v
-                       +-------------------------------+
-                       |         src/train.py          | <--- Champion Pipeline Fit
-                       |  (Scikit-Learn Preprocessing) | <--- Recall-Tuned Cutoff (0.23)
-                       +---------------+---------------+
-                                       |
-          +----------------------------+----------------------------+
-          |                                                         |
-          v                                                         v
-+--------------------+                                    +--------------------+
-|   churn_model.pkl  |                                    |  MLflow Registry   |
-+---------+----------+                                    |    ("mlruns/")     |
-          |                                               +---------+----------+
-          v                                                         ^
-+--------------------+      +--------------------+                  |
-|    src/explain.py  | <--> | src/prescriptive.py|                  |
-|  (SHAP Tree XAI)   |      |  (CLV & Action ROI)|                  |
-+---------+----------+      +---------+----------+                  |
-          |                           |                             |
-          +-------------+-------------+                             |
-                        |                                           |
-                        v                                           |
-             +--------------------+                                 |
-             |     src/app.py     |  <--- Real-Time REST Inference   |
-             |  (FastAPI Server)  |  <--- Telemetry & Governance    |
-             +----------+---------+                                 |
-                        |                                           |
-                        v                                           |
-             +--------------------+                                 |
-             |    Docker Image    |                                 |
-             +----------+---------+                                 |
-                        |                                           |
-                        v                                           |
-             +--------------------+                                 |
-             |    src/drift.py    |  <--- KS-Test & PSI Telemetry   |
-             +----------+---------+                                 |
-                        |                                           |
-                        v                                           |
-             +--------------------+                                 |
-             |   src/retrain.py   | --------------------------------+
-             | (Automated Promo)  |
-             +--------------------+
-```
-
----
-
-## 🏆 Multi-Model Tournament & Benchmark Leaderboard
-
-Benchmarked under identical 80/20 stratified holdout splits across 4 distinct algorithmic paradigms:
-
-| Algorithm | Model Family | Recall | ROC-AUC | Accuracy | Inference Latency | Status |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Random Forest** | Ensemble Bagging | **0.833** | **0.833** | 0.800 | 1.3 ms | 🏆 **Champion** |
-| **XGBoost** | Extreme Gradient Boosting | 0.500 | **0.833** | 0.800 | 0.8 ms | Contender |
-| **LightGBM** | Histogram-Based Boosting | 0.500 | 0.800 | 0.780 | 1.2 ms | Contender |
-| **Logistic Regression** | Linear Baseline | 0.500 | 0.667 | 0.760 | 0.4 ms | Baseline |
-
-Execute the benchmark suite:
-```bash
-python src/benchmark.py
-```
-Output results are persisted to `data/model_benchmark.json`.
-
----
-
-## 🔮 Explainable AI (SHAP TreeExplainer)
-
-Rather than treating machine learning as an uninterpretable black box, our framework computes Shapley values for each inference:
-
-1. **Local Feature Attribution**:
-   - Computes the exact positive forces pushing a subscriber toward churn (e.g., `Month-to-month Contract: +28.4%`, `Fiber Optic Plan: +15.2%`).
-   - Computes protective retention forces (e.g., `High Tenure (48+ mos): -19.1%`, `Two-Year Contract: -32.5%`).
-2. **Global Feature Importance**:
-   - Evaluates mean absolute Shapley values ($E[|\phi_i|]$) across customer cohorts to rank macro risk determinants.
-
-Execute SHAP analysis:
-```bash
-python src/explain.py
-```
-Results persisted to `data/global_shap_importance.json` and exposed at `GET /api/explain/global`.
-
----
-
-## 💼 Prescriptive Retention & Financial ROI Modeling
-
-Predicting churn is only diagnostic; prescriptive retention provides the business solution:
-
-1. **Customer Lifetime Value (CLV)**:
-   $$\text{CLV} = \text{MonthlyCharges} \times \text{Expected Lifetime Months} \times \text{Gross Margin (75\%)}$$
-2. **Prescriptive Action Plan**:
-   - Maps root causes identified by SHAP to specific interventions (e.g., *"Fiber Elite 1-Year renewal bundle with $15/mo discount & Wi-Fi 6 router"*).
-   - Assigns operational channels (Outbound specialist call, in-app renewal) and execution urgency.
-3. **Cost-Benefit Financial ROI Simulation**:
-   - **Default Threshold (0.50)**: Captures only ~52% of churners; many leave unnoticed.
-   - **Recall-Tuned MLOps Threshold (0.23)**: Captures ~84% of churners.
-   - **Net Profit Saved**: Delivering **+\$38,740 additional net revenue** per 1,000 customers monitored (**+44.2% ROI uplift**).
-
-Simulate via CLI or API:
-```bash
-python src/prescriptive.py
-curl -X POST "http://localhost:8000/api/roi-simulation" -H "Content-Type: application/json" -d '{"cohort_size": 2000}'
-```
-
----
-
-## 🛡 Statistical Data Drift & Continuous Retraining
-
-### 1. Drift Detection (`src/drift.py`)
-- **Numerical Drift**: Two-sample Kolmogorov-Smirnov (KS) test ($p < 0.05$ flags significant distribution divergence).
-- **Categorical Drift**: Population Stability Index (PSI > 0.10 flags moderate drift, PSI > 0.20 flags severe distribution shift).
-```bash
-python src/drift.py
-```
-
-### 2. Validation-Benchmarked Retraining (`src/retrain.py`)
-- Ingests newly arrived ground truth customer records.
-- Fits candidate model and benchmarks ROC-AUC/Recall directly against the active production model on holdout validation data.
-- Automatically logs to MLflow and promotes candidate to `churn_model.pkl` if validation criteria improve.
-```bash
-python src/retrain.py
-```
-
----
-
-## 🧪 Comprehensive Pytest Test Suite (25/25 Passing)
-
-```bash
-pytest tests/ -v
-```
-
-```text
-tests/test_app.py::test_root_dashboard_endpoint PASSED                   [  4%]
-tests/test_app.py::test_api_stats_endpoint PASSED                        [  8%]
-tests/test_app.py::test_health_check_endpoint PASSED                     [ 12%]
-tests/test_app.py::test_predict_endpoint_valid_request PASSED            [ 16%]
-tests/test_app.py::test_bulk_predict_csv_upload PASSED                   [ 20%]
-tests/test_app.py::test_predict_endpoint_invalid_tenure_negative PASSED  [ 24%]
-tests/test_app.py::test_predict_endpoint_invalid_categorical_input PASSED [ 28%]
-tests/test_app.py::test_predict_endpoint_missing_required_fields PASSED  [ 32%]
-tests/test_app.py::test_predict_decision_threshold_logic PASSED          [ 36%]
-tests/test_app.py::test_model_loading_and_artifact_integrity PASSED      [ 40%]
-tests/test_app.py::test_risk_segments_endpoint PASSED                    [ 44%]
-tests/test_app.py::test_api_metrics_endpoint PASSED                      [ 48%]
-tests/test_final_year_features.py::test_clv_calculation PASSED           [ 52%]
-tests/test_final_year_features.py::test_prescriptive_strategy_recommendations PASSED [ 56%]
-tests/test_final_year_features.py::test_financial_roi_simulation PASSED  [ 60%]
-tests/test_final_year_features.py::test_predict_with_shap_and_prescriptive_action PASSED [ 64%]
-tests/test_final_year_features.py::test_api_benchmark_endpoint PASSED    [ 68%]
-tests/test_final_year_features.py::test_api_explain_global_endpoint PASSED [ 72%]
-tests/test_final_year_features.py::test_api_roi_simulation_endpoint PASSED [ 76%]
-tests/test_final_year_features.py::test_api_governance_endpoint PASSED   [ 80%]
-tests/test_mlops_pipeline.py::test_sklearn_pipeline_creation_and_fit PASSED [ 84%]
-tests/test_mlops_pipeline.py::test_threshold_tuning_recall_priority PASSED [ 88%]
-tests/test_mlops_pipeline.py::test_drift_detection_no_drift PASSED       [ 92%]
-tests/test_mlops_pipeline.py::test_drift_detection_triggered_on_shift PASSED [ 96%]
-tests/test_mlops_pipeline.py::test_retraining_execution_and_metrics PASSED [100%]
-
-====================== 25 passed in 13.12s ======================
-```
-
----
-
-## ⚡ Quickstart Guide
-
-### 1. Setup Virtual Environment
 ```bash
 python -m venv venv
-venv\Scripts\activate   # On Windows
+venv\Scripts\activate
 pip install -r requirements.txt
+uvicorn src.app:app --port 8000
 ```
 
-### 2. Launch FastAPI Server & Web Dashboard
-```bash
-uvicorn src.app:app --reload --host 0.0.0.0 --port 8000
-```
-Open your browser to:
-- Interactive Web App: `http://localhost:8000/`
-- Interactive OpenAPI Documentation: `http://localhost:8000/docs`
+Open http://localhost:8000, create the admin account, and choose **Try it with sample customers**.
 
-### 3. Launch MLflow Experiment Dashboard
-```bash
-mlflow ui
-```
-Open `http://localhost:5000` to inspect experiment runs, hyperparameters, metric plots, and registered models.
+## The screens
 
----
+| Screen | What it is for |
+| :--- | :--- |
+| Home | Upload a list, see how many customers are at risk and what they pay |
+| Customers to call | A ranked list with the reasons, a suggested offer and an approve button |
+| Check one customer | A quick answer while someone is on the phone |
+| Results | Approved offers, and who stayed or left |
+| Admin | Accuracy, data check, training, savings estimate, offer costs, currency, team, API keys |
 
-## 🎓 Final Year Viva / Examination Defense Cheat-Sheet
+Approving an offer adds the customer to the call list. TelcoPulse does not send messages to customers. A CRM can read approved offers from `GET /api/offers`.
 
-When external examiners and professors question your project, use these research answers:
+## Customer file
 
-| Examiner Question | What Most Students Say (Weak) | Your Defensible Answer (Final Year Level) |
+CSV or Excel (.xlsx), one row per customer, up to 20 MB and 100,000 rows.
+
+| Column | Values | Needed |
 | :--- | :--- | :--- |
-| **"Why Telco Churn? Isn't that just a standard Kaggle dataset?"** | *"It was easy to download."* | *"We chose customer retention because it illustrates an asymmetric loss problem: false negatives (lost customers) cost \$1,100+ in CLV, while false positives cost \$50 in incentive budget. Our project focuses on the end-to-end MLOps architecture, statistical drift detection, SHAP explainability, and prescriptive economic optimization."* |
-| **"Why didn't you just use standard 0.50 classification cutoff?"** | *"That is the default in Scikit-Learn."* | *"0.50 cutoff prioritizes balanced error rates, which fails in churn because missing a churner is 15x more expensive than over-retaining. We calibrated a Precision-Recall threshold (0.23) targeting $\ge 75\%$ Recall, preserving \$38,740 more annual profit per cohort."* |
-| **"How do you justify selecting your ML algorithm?"** | *"Random Forest gave good accuracy."* | *"We implemented a multi-model tournament benchmarking 4 algorithmic families (Linear, Bagging, Histogram Boosting, Gradient Boosting). Random Forest and XGBoost achieved identical 0.833 ROC-AUC, with Random Forest achieving higher recall on holdout validation. All benchmark runs are logged in MLflow for reproducibility."* |
-| **"How do stakeholders trust this AI in production?"** | *"We show them accuracy."* | *"We integrated Explainable AI (SHAP TreeExplainer). For every inference, the system generates local Shapley feature attributions, explaining the exact contract, tenure, and financial factors driving churn, followed by an automated prescriptive retention plan."* |
-| **"What happens when customer behavior changes over time?"** | *"We retrain manually."* | *"We implemented continuous data drift monitoring: two-sample Kolmogorov-Smirnov tests for numerical drift and Population Stability Index (PSI) for categorical shifts. When drift exceeds tolerances, automated retraining benchmarks the candidate model and promotes it to the MLflow registry."* |
+| tenure | Months as a customer | Yes |
+| MonthlyCharges | Monthly bill | Yes |
+| Contract | Month-to-month, One year, Two year | Yes |
+| InternetService | Fiber optic, DSL, No | Yes |
+| customerID, name, phone | Shown to the call team | No |
+| TechSupport, OnlineSecurity | Yes, No | No, but improves accuracy |
+| PaymentMethod | Electronic check, Mailed check, Bank transfer (automatic), Credit card (automatic) | No, but improves accuracy |
 
----
+If the column names are different, the app asks which is which. Rows it cannot use are left out and listed with the reason.
 
-## 👥 Project & Academic Information
+## The model
 
-- **Project Title:** TelcoPulse: Production MLOps Customer Churn Prediction and Retention Platform
-- **Institution:** SRM UNIVERSITY, DELHI-NCR, SONEPAT, HARYANA (Plot No. 39, Rajiv Gandhi Education City, Sonepat, Haryana 131029)
-- **Department:** Department of Computer Science & Engineering
-- **Program:** Bachelor of Technology in Computer Science and Engineering [Data Science and Artificial Intelligence]
-- **Course Code:** 21CS4114 | Live Project Report | 5th Semester (Dec 2026)
-- **Student Authors:**
-  - **Sakshi** (Registration No: `11024210003`)
-  - **Janis** (Registration No: `11024210060`)
-- **Faculty Mentors & Leadership:**
-  - **Supervisor & Project Coordinator:** Dr. Yogesh Bansal (Assistant Professor, Dept. of CSE)
-  - **Program Coordinator:** Dr. Dilshad Ansari
-  - **Head of Department:** Dr. Rama Kant
+**Data.** The public IBM Telco Customer Churn dataset: 7,043 customers, of whom 1,869 (26.5%) left. [Source](https://github.com/IBM/telco-customer-churn-on-icp4d).
 
+**Method.** 20% of customers (1,409) are held back. Four algorithms are compared with 5-fold cross-validation on the other 5,634. The risk cut-offs are also set there. The held-back customers are used once, to measure the final model.
+
+| Algorithm | ROC-AUC | Recall | Precision |
+| :--- | :---: | :---: | :---: |
+| **LightGBM (in use)** | **0.845** | 0.750 | 0.557 |
+| XGBoost | 0.845 | 0.750 | 0.552 |
+| Random Forest | 0.844 | 0.750 | 0.557 |
+| Logistic Regression | 0.840 | 0.750 | 0.548 |
+
+The first three are nearly tied. LightGBM is ahead by a very small margin.
+
+**Result on the 1,409 held-back customers:** ROC-AUC 0.842, recall 74.3%, precision 54.8%, accuracy 76.9%.
+
+| Risk level | Chance of leaving | Customers | Really left |
+| :--- | :---: | :---: | :---: |
+| High | 48% or more | 306 | 65% |
+| Medium | 32% to 48% | 201 | 40% |
+| Low | under 32% | 902 | 11% |
+
+**Design choices**
+
+- Seven inputs are used. Using every column scored about the same, and a short form is easier to fill in.
+- Gender, age group and family details are not used, so they never directly affect who gets an offer.
+- The model may not lower the risk when a bill goes up, or raise it when a customer has been there longer.
+- Reasons come from SHAP values, turned into plain sentences.
+- Each offer is priced by asking the model for the risk after the change. This is a pattern in past customers, not proof that the offer causes them to stay.
+
+**Limits.** The data is one public sample with bills in US dollars. A company should train on its own customers (Admin, Training) before relying on the results.
+
+## Commands
+
+```bash
+python -m src.train                       # train again and rebuild the sample file
+python -m src.benchmark                   # compare the algorithms only
+python -m src.drift --data list.csv       # compare a file with the training customers
+python -m src.retrain --data labelled.csv # train on new data, keep it only if better
+pytest tests/                             # 57 tests, using a temporary database
+mlflow ui --backend-store-uri sqlite:///mlflow.db
+```
+
+MLflow records settings and results. The model itself is `churn_model.pkl`. It only loads with the scikit-learn version in `requirements.txt`, so train again if you change that version.
+
+## For other systems
+
+Create a key in Admin, Connect a system. Then:
+
+```bash
+curl -X POST http://localhost:8000/predict -H "X-API-Key: YOUR_KEY" -H "Content-Type: application/json" \
+  -d '{"tenure": 3, "MonthlyCharges": 85, "Contract": "Month-to-month", "InternetService": "Fiber optic"}'
+```
+
+| Endpoint | Does |
+| :--- | :--- |
+| `POST /predict` | Scores one customer |
+| `POST /predict/bulk` | Scores a file and returns every row. Saves nothing |
+| `POST /api/what-if` | Estimates the risk after a change of plan |
+| `GET /api/offers` | Lists approved offers |
+
+Full details are at `/docs`.
+
+## Putting it online
+
+```bash
+docker build -t telcopulse .
+docker run -p 8000:8000 -v telcopulse-data:/app/store -e TELCOPULSE_DB=/app/store/telcopulse.db \
+  -e TELCOPULSE_ADMIN_USER=... -e TELCOPULSE_ADMIN_PASSWORD=... telcopulse
+```
+
+- Use HTTPS. Customer names and phone numbers are stored in the database file.
+- Keep `TELCOPULSE_DB` on a permanent disk, or accounts and offers are lost when the server restarts.
+- A model retrained inside the container is lost when the container is replaced. Commit the new `churn_model.pkl` to keep it.
+
+## Code map
+
+| File | Job |
+| :--- | :--- |
+| `src/app.py` | Web pages and API |
+| `src/ingest.py` | Reads and checks customer files |
+| `src/service.py` | Scores customers |
+| `src/explain.py` | SHAP reasons |
+| `src/prescriptive.py` | Offers and savings estimate |
+| `src/pipeline.py`, `train.py`, `benchmark.py`, `retrain.py` | Building the model |
+| `src/drift.py` | Compares new customers with the training customers (PSI and KS test) |
+| `src/auth.py`, `src/store.py` | Sign-in and database |
+| `src/templates`, `src/static` | The interface |
+
+## Project information
+
+- **Institution:** SRM University, Delhi-NCR, Sonepat, Haryana
+- **Department:** Computer Science & Engineering
+- **Program:** B.Tech in Computer Science and Engineering (Data Science and Artificial Intelligence)
+- **Course:** 21CS4114, Live Project Report, 5th Semester (Dec 2026)
+- **Authors:** Sakshi (11024210003), Janis (11024210060)
+- **Supervisor and Project Coordinator:** Dr. Yogesh Bansal
+- **Program Coordinator:** Dr. Dilshad Ansari
+- **Head of Department:** Dr. Rama Kant
+
+The interface font is Atkinson Hyperlegible Next, under the SIL Open Font License (`src/static/atkinson-LICENSE.txt`).

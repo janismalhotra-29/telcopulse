@@ -1,0 +1,81 @@
+"""SQLite storage for people, uploads, customers, offers and settings."""
+import json
+import os
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
+
+from src import config
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL COLLATE NOCASE,
+  password TEXT NOT NULL, role TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS api_keys(id INTEGER PRIMARY KEY, name TEXT NOT NULL, key_hash TEXT UNIQUE NOT NULL, hint TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS batches(id INTEGER PRIMARY KEY, filename TEXT, created_at TEXT, created_by TEXT, rows_in_file INTEGER, notes TEXT, drift TEXT);
+CREATE TABLE IF NOT EXISTS customers(batch_id INTEGER NOT NULL REFERENCES batches(id) ON DELETE CASCADE, customer_id TEXT NOT NULL,
+  name TEXT, phone TEXT, tenure INTEGER, monthly REAL, details TEXT, prob REAL, level TEXT, yearly REAL, expected_loss REAL,
+  reasons TEXT, offers TEXT, PRIMARY KEY(batch_id, customer_id));
+CREATE INDEX IF NOT EXISTS customers_rank ON customers(batch_id, level, expected_loss DESC);
+CREATE TABLE IF NOT EXISTS offers(id INTEGER PRIMARY KEY, customer_id TEXT NOT NULL, name TEXT, phone TEXT, title TEXT, detail TEXT,
+  risk_before REAL, risk_after REAL, yearly REAL, yearly_cost REAL, status TEXT NOT NULL, created_by TEXT, created_at TEXT, updated_at TEXT);
+CREATE INDEX IF NOT EXISTS offers_customer ON offers(customer_id);
+CREATE UNIQUE INDEX IF NOT EXISTS offers_open ON offers(customer_id) WHERE status IN ('to_call','called');
+"""
+STATUSES = ("to_call", "called", "stayed", "left")
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+@contextmanager
+def db():
+    con = sqlite3.connect(config.DB_PATH, timeout=15)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys=ON")
+    try:
+        with con:
+            yield con
+    finally:
+        con.close()
+
+
+def init():
+    os.makedirs(os.path.dirname(os.path.abspath(config.DB_PATH)), exist_ok=True)
+    with db() as con:
+        con.executescript(SCHEMA)
+
+
+DEFAULT_SETTINGS = {"currency": "$", "units_per_usd": 1.0, "discount_1yr": 10.0, "discount_2yr": 15.0,
+                    "support_cost": 5.0, "security_cost": 4.0}
+
+
+def get_settings():
+    with db() as con:
+        saved = {r["key"]: json.loads(r["value"]) for r in con.execute("SELECT * FROM settings")}
+    return {**DEFAULT_SETTINGS, **saved}
+
+
+def save_settings(values):
+    with db() as con:
+        con.executemany("INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                        [(k, json.dumps(v)) for k, v in values.items()])
+
+
+def latest_batch(con):
+    return con.execute("SELECT * FROM batches ORDER BY id DESC LIMIT 1").fetchone()
+
+
+def save_batch(filename, user, rows_in_file, notes, drift, records):
+    with db() as con:
+        bid = con.execute("INSERT INTO batches(filename,created_at,created_by,rows_in_file,notes,drift) VALUES(?,?,?,?,?,?)",
+                          (filename, now(), user, rows_in_file, json.dumps(notes), json.dumps(drift))).lastrowid
+        con.executemany("INSERT INTO customers VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        [(bid, r["customer_id"], r["name"], r["phone"], r["tenure"], r["monthly"], json.dumps(r["details"]),
+                          r["prob"], r["level"], r["yearly"], r["expected_loss"], json.dumps(r["reasons"]), json.dumps(r["offers"]))
+                         for r in records])
+        # Only the newest file is shown. Older customer details are removed, approved offers are kept.
+        con.execute("DELETE FROM customers WHERE batch_id<>?", (bid,))
+    return bid

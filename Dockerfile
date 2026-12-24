@@ -1,24 +1,15 @@
-# Production Dockerfile for Customer Churn MLOps Serving API
-FROM python:3.10-slim
-
+FROM python:3.13-slim
 WORKDIR /app
-
-# Environment variables to optimize Python container execution
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
-
-# Install runtime dependencies
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+# LightGBM needs the OpenMP runtime.
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy source directory, data files, serialized model artifact, and database
 COPY src/ ./src/
 COPY data/ ./data/
-COPY churn_model.pkl .
-COPY mlflow.db .
-
-# Expose FastAPI application port
+COPY churn_model.pkl mlflow.db ./
+RUN useradd --create-home app && mkdir -p /app/store && chown -R app /app
+USER app
 EXPOSE 8000
-
-# Start Uvicorn ASGI server listening on Render's dynamic PORT or default 8000
+# Accounts, customers and offers live in data/telcopulse.db. Set TELCOPULSE_DB to a mounted disk to keep them.
 CMD ["sh", "-c", "uvicorn src.app:app --host 0.0.0.0 --port ${PORT:-8000}"]

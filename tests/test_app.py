@@ -1,194 +1,188 @@
-import os
+"""The web app and API, used the way people and other systems use them."""
+import csv
 import io
-import sys
-import pytest
-import joblib
-import pandas as pd
-from sklearn.ensemble import RandomForestClassifier
-from fastapi.testclient import TestClient
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, PROJECT_ROOT)
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
 
 from src.app import app
 
-client = TestClient(app)
-
-@pytest.fixture(scope="session", autouse=True)
-def setup_dummy_model_for_tests():
-    """Ensure churn_model.pkl exists prior to running API tests."""
-    model_path = os.path.join(PROJECT_ROOT, "churn_model.pkl")
-    if not os.path.exists(model_path):
-        clf = RandomForestClassifier(n_estimators=10, max_depth=3, random_state=42)
-        dummy_df = pd.DataFrame({
-            "tenure": [1, 12, 24, 36],
-            "MonthlyCharges": [20.0, 50.0, 70.0, 100.0],
-            "TotalCharges": [20.0, 600.0, 1680.0, 3600.0],
-            "Contract_Code": [0, 1, 2, 0],
-            "InternetService_Code": [2, 1, 0, 2]
-        })
-        dummy_y = [1, 0, 0, 1]
-        clf.fit(dummy_df, dummy_y)
-        joblib.dump(clf, model_path)
-    yield
-
-def test_root_dashboard_endpoint():
-    """Test GET / returns HTML portal page."""
-    response = client.get("/")
-    assert response.status_code == 200
-    assert "text/html" in response.headers["content-type"]
-
-def test_api_stats_endpoint():
-    """Test GET /api/stats returns dataset metadata."""
-    response = client.get("/api/stats")
-    assert response.status_code == 200
-    data = response.json()
-    assert "total_records" in data
-
-def test_health_check_endpoint():
-    """Test GET /health returns status ok."""
-    response = client.get("/health")
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["status"] == "ok"
-
-def test_predict_endpoint_valid_request():
-    """Test POST /predict returns single user churn prediction."""
-    payload = {
-        "tenure": 12,
-        "MonthlyCharges": 65.5,
-        "TotalCharges": 786.0,
-        "Contract": "Month-to-month",
-        "InternetService": "Fiber optic"
-    }
-    response = client.post("/predict", json=payload)
-    assert response.status_code == 200
-    data = response.json()
-    assert "prediction" in data
-    assert "probability" in data
-    assert "risk_level" in data
-
-def test_bulk_predict_csv_upload():
-    """Test POST /predict/bulk handles CSV batch prediction uploads."""
-    csv_data = "tenure,MonthlyCharges,TotalCharges,Contract,InternetService\n1,29.85,29.85,Month-to-month,DSL\n34,56.95,1889.5,One year,Fiber optic\n"
-    files = {"file": ("test_batch.csv", io.BytesIO(csv_data.encode("utf-8")), "text/csv")}
-    response = client.post("/predict/bulk", files=files)
-    assert response.status_code == 200
-    data = response.json()
-    assert data["status"] == "success"
-    assert data["total_records_processed"] == 2
-    assert "sample_results" in data
-
-def test_predict_endpoint_invalid_tenure_negative():
-    """Test POST /predict rejects negative tenure with HTTP 422."""
-    payload = {
-        "tenure": -5,
-        "MonthlyCharges": 50.0,
-        "TotalCharges": 250.0,
-        "Contract": "Month-to-month",
-        "InternetService": "DSL"
-    }
-    response = client.post("/predict", json=payload)
-    assert response.status_code == 422
-
-def test_predict_endpoint_invalid_categorical_input():
-    """Test POST /predict rejects invalid contract type with HTTP 422."""
-    payload = {
-        "tenure": 12,
-        "MonthlyCharges": 50.0,
-        "TotalCharges": 600.0,
-        "Contract": "Infinite Contract",  # Invalid
-        "InternetService": "DSL"
-    }
-    response = client.post("/predict", json=payload)
-    assert response.status_code == 422
-
-def test_predict_endpoint_missing_required_fields():
-    """Test POST /predict rejects request missing required MonthlyCharges with HTTP 422."""
-    payload = {
-        "tenure": 12,
-        "TotalCharges": 600.0
-    }
-    response = client.post("/predict", json=payload)
-    assert response.status_code == 422
-
-def test_predict_decision_threshold_logic():
-    """Test that prediction equals 1 when probability >= decision_threshold."""
-    payload = {
-        "tenure": 1,
-        "MonthlyCharges": 110.0,
-        "TotalCharges": 110.0,
-        "Contract": "Month-to-month",
-        "InternetService": "Fiber optic"
-    }
-    response = client.post("/predict", json=payload)
-    assert response.status_code == 200
-    data = response.json()
-    assert "decision_threshold" in data
-    thresh = data["decision_threshold"]
-    prob = data["probability"]
-    expected_pred = 1 if prob >= thresh else 0
-    assert data["prediction"] == expected_pred
-
-def test_model_loading_and_artifact_integrity():
-    """Test that model artifact loads properly and contains pipeline steps."""
-    from src.app import get_model, get_threshold
-    pipeline = get_model()
-    threshold = get_threshold()
-    assert pipeline is not None
-    assert 0.0 <= threshold <= 1.0
-    assert hasattr(pipeline, "predict")
-    assert hasattr(pipeline, "predict_proba")
-
-def test_risk_segments_endpoint():
-    """Test GET /api/risk-segments returns calculated statistics based on probabilities."""
-    response = client.get("/api/risk-segments")
-    if response.status_code == 200:
-        data = response.json()
-        assert "period" in data
-        assert "segments" in data
-        assert "distribution_percentages" in data
-        assert "High Risk" in data["segments"]
-        assert "Medium Risk" in data["segments"]
-        assert "Low Risk" in data["segments"]
-
-def test_api_metrics_endpoint():
-    """Test GET /api/metrics returns live operational and inference metrics."""
-    response = client.get("/api/metrics")
-    assert response.status_code == 200
-    data = response.json()
-    assert "total_requests" in data
-    assert "total_predictions" in data
-    assert "predictions_by_risk" in data
-    assert "average_latency_ms" in data
-    assert "model_decision_threshold" in data
+ROW = {"tenure": 3, "MonthlyCharges": 85, "Contract": "Month-to-month", "InternetService": "Fiber optic"}
 
 
+def send(c, text, name="list.csv", url="/api/upload", **data):
+    return c.post(url, files={"file": (name, text if isinstance(text, bytes) else text.encode())}, data=data)
 
 
+# ---------- Sign-in ----------
+@pytest.mark.parametrize("path", ["/api/overview", "/api/customers", "/api/customers/export", "/api/offers", "/api/offers/export",
+                                  "/api/results", "/api/admin/model", "/api/admin/team", "/api/admin/settings", "/api/sample-file"])
+def test_nothing_is_visible_without_signing_in(visitor, path):
+    assert visitor.get(path).status_code == 401
 
 
-def test_what_if_counterfactual_endpoint():
-    """Test POST /api/what-if correctly computes counterfactual churn probability reduction and economics."""
-    from src.app import simulate_what_if_counterfactual, WhatIfRequest
-    req = WhatIfRequest(
-        tenure=6,
-        MonthlyCharges=85.0,
-        TotalCharges=510.0,
-        Contract="Month-to-month",
-        InternetService="Fiber optic",
-        proposed_contract="One year",
-        discount_monthly=15.0,
-        add_tech_support=True
-    )
-    data = simulate_what_if_counterfactual(req).model_dump()
-    assert "baseline_probability" in data
-    assert "counterfactual_probability" in data
-    assert "risk_delta_percent" in data
-    assert "net_economic_benefit" in data
-    assert "voucher_code" in data
-    assert "outreach_preview" in data
-    assert data["monthly_charges_simulated"] == 70.0
-    assert data["counterfactual_probability"] <= data["baseline_probability"]
-    assert "TELCO-SAVE15-1YR" in data["voucher_code"]
+def test_predict_needs_sign_in(visitor):
+    assert visitor.post("/predict", json=ROW).status_code == 401
+
+
+def test_setup_works_once(admin):
+    assert admin.post("/api/setup", json={"username": "other", "password": "another-pass"}).status_code == 409
+
+
+def test_setup_from_another_computer_needs_the_code():
+    with TestClient(app, client=("203.0.113.9", 5000)) as c:
+        assert c.get("/api/me").json()["needs_code"] is True
+        assert c.post("/api/setup", json={"username": "boss", "password": "long-enough"}).status_code == 403
+
+
+def test_repeated_wrong_passwords_are_blocked(admin):
+    codes = [admin.post("/api/login", json={"username": "boss", "password": "wrong"}).status_code for _ in range(6)]
+    assert codes == [401] * 5 + [429]
+
+
+def test_staff_cannot_use_admin(admin):
+    admin.post("/api/admin/team", json={"username": "asha", "password": "asha-password", "role": "staff"})
+    with TestClient(app, client=("127.0.0.1", 5001)) as staff:
+        assert staff.post("/api/login", json={"username": "asha", "password": "asha-password"}).status_code == 200
+        assert staff.get("/api/overview").status_code == 200
+        assert staff.get("/api/admin/team").status_code == 403
+        member = next(u for u in admin.get("/api/admin/team").json()["users"] if u["username"] == "asha")
+        admin.delete(f"/api/admin/team/{member['id']}")
+        assert staff.get("/api/overview").status_code == 401
+
+
+def test_sign_out_ends_the_session(admin):
+    admin.post("/api/logout")
+    assert admin.get("/api/overview").status_code == 401
+
+
+def test_api_key_reaches_only_the_system_endpoints(admin):
+    key = {"X-API-Key": admin.post("/api/admin/keys", json={"name": "CRM"}).json()["key"]}
+    with TestClient(app) as system:
+        r = system.post("/predict", json=ROW, headers=key)
+        assert r.status_code == 200 and {"probability", "level", "reasons", "offers"} <= set(r.json())
+        assert system.get("/api/offers", headers=key).status_code == 200
+        assert system.get("/api/admin/team", headers=key).status_code == 401
+        assert system.post("/predict", json=ROW, headers={"X-API-Key": "tp_wrong"}).status_code == 401
+
+
+# ---------- Uploads ----------
+def test_sample_upload_counts_add_up(loaded):
+    o = loaded.get("/api/overview").json()
+    assert o["customers"] == 1409 == sum(v["customers"] for v in o["levels"].values())
+    assert o["notes"] == [] and len(o["top"]) == 5
+
+
+def test_uploading_never_creates_offers(loaded):
+    assert loaded.get("/api/offers").json()["total"] == 0
+
+
+def test_unrelated_file_is_not_scored(admin):
+    r = send(admin, "employee,salary\nann,50000\nbob,60000\n")
+    assert r.status_code == 409 and set(r.json()["missing"]) == {"tenure", "MonthlyCharges", "Contract", "InternetService"}
+    assert admin.get("/api/overview").json() == {"has_data": False}
+
+
+def test_people_can_match_columns_themselves(admin):
+    text = "Ref,Age,Rental,Term,Line\nA1,3,90,monthly,Fibre\nA2,40,50,24 months,ADSL\n"
+    r = send(admin, text, mapping='{"tenure":"Age","MonthlyCharges":"Rental","Contract":"Term","InternetService":"Line"}')
+    assert r.status_code == 200 and r.json()["customers"] == 2
+
+
+def test_bad_rows_are_left_out_and_explained(admin):
+    text = ("customerID,tenure,MonthlyCharges,Contract,InternetService,Churn\n1,5,70,Month-to-month,DSL,No\n1,6,70,One year,DSL,No\n"
+            "2,abc,70,One year,DSL,No\n3,5,,One year,DSL,No\n4,5,70,Gold,DSL,No\n5,5,70,One year,Satellite,No\n6,5,70,One year,DSL,Yes\n")
+    o = send(admin, text).json()
+    skipped = [n for n in o["notes"] if n["type"] == "skipped"]
+    assert o["customers"] == 1 and sum(n["count"] for n in skipped) == 6
+    assert any('"Gold"' in n["text"] for n in skipped)
+
+
+def test_excel_semicolons_and_money_symbols(admin):
+    df = pd.DataFrame([{"Customer ID": "7", "Tenure Months": 4, "Monthly Bill": "$1,085.50", "Contract": "1 year", "Internet": "fiber"}])
+    buf = io.BytesIO()
+    df.to_excel(buf, index=False)
+    assert send(admin, buf.getvalue(), "list.xlsx").status_code == 200
+    assert admin.get("/api/customers?level=all").json()["customers"][0]["monthly"] == 1085.5
+    assert send(admin, "tenure;MonthlyCharges;Contract;InternetService\n4;80;monthly;dsl\n").status_code == 200
+
+
+@pytest.mark.parametrize("content", [b"", b"\x00\x01\x02\x03binary", b"\xd0\xcf\x11\xe0old excel", b"tenure,MonthlyCharges\n", b"PK\x03\x04broken"])
+def test_unreadable_files_get_a_clear_message(admin, content):
+    r = send(admin, content)
+    assert r.status_code == 422 and len(r.json()["detail"]) > 20
+
+
+def test_large_file_returns_every_row(admin):
+    rows = "\n".join(f"{i},{i % 70},{20 + i % 90},Month-to-month,DSL" for i in range(3000))
+    r = send(admin, "customerID,tenure,MonthlyCharges,Contract,InternetService\n" + rows, url="/predict/bulk").json()
+    assert r["customers_scored"] == len(r["customers"]) == 3000
+
+
+def test_unusual_bills_raise_a_warning(admin):
+    text = "customerID,tenure,MonthlyCharges,Contract,InternetService\n" + "\n".join(f"{i},5,1499,Month-to-month,DSL" for i in range(10))
+    assert any(n["type"] == "warning" for n in send(admin, text).json()["notes"])
+    s = admin.get("/api/admin/settings").json()
+    admin.put("/api/admin/settings", json={**s, "currency": "₹", "units_per_usd": 25})
+    assert not any(n["type"] == "warning" for n in send(admin, text).json()["notes"])
+
+
+# ---------- Customers and offers ----------
+def test_levels_agree_with_the_prediction(loaded):
+    for level, leaving in (("high", True), ("medium", True), ("low", False)):
+        c = loaded.get(f"/api/customers?level={level}").json()["customers"][0]
+        r = loaded.post("/predict", json={"tenure": c["tenure"], "MonthlyCharges": c["monthly"], **c["details"]}).json()
+        assert r["level"] == level.upper() and r["will_likely_leave"] is leaving and abs(r["probability"] - c["prob"]) < 1e-3
+
+
+def test_low_risk_customers_are_not_offered_discounts(loaded):
+    for c in loaded.get("/api/customers?level=low").json()["customers"]:
+        assert c["offers"][0]["key"] == "call"
+
+
+def test_offer_from_approval_to_result(loaded):
+    ids = [c["customer_id"] for c in loaded.get("/api/customers").json()["customers"][:3]]
+    assert loaded.post("/api/offers", json={"customer_ids": ids}).json()["approved"] == 3
+    assert loaded.post("/api/offers", json={"customer_ids": ids}).json() | {"offers": 0} == {"approved": 0, "skipped": 3, "offers": 0}
+    offers = loaded.get("/api/offers").json()["offers"]
+    for o, status in zip(offers, ("stayed", "left", "called")):
+        assert loaded.patch(f"/api/offers/{o['id']}", json={"status": status}).json()["status"] == status
+    r = loaded.get("/api/results").json()
+    assert (r["total"], r["known"], r["stay_rate"]) == (3, 2, 0.5)
+    assert loaded.delete(f"/api/offers/{offers[0]['id']}").status_code == 409
+
+
+def test_search_treats_wildcards_as_text(loaded):
+    assert loaded.get("/api/customers", params={"search": "%", "level": "all"}).json()["total"] == 0
+
+
+def test_download_cannot_run_formulas(admin):
+    send(admin, 'customerID,name,tenure,MonthlyCharges,Contract,InternetService\n1,"=HYPERLINK(""x"")",1,99,Month-to-month,Fiber optic\n')
+    rows = list(csv.reader(io.StringIO(admin.get("/api/customers/export?level=all").text.lstrip("\ufeff"))))
+    assert rows[1][1].startswith("'=")
+
+
+# ---------- Predictions ----------
+@pytest.mark.parametrize("change", [{"tenure": -5}, {"Contract": "Forever"}, {"MonthlyCharges": 0}, {"tenure": None}])
+def test_bad_details_are_refused(admin, change):
+    assert admin.post("/predict", json={**ROW, **change}).status_code == 422
+
+
+def test_what_if_uses_the_model(admin):
+    r = admin.post("/api/what-if", json={**ROW, "proposed_contract": "One year", "discount_monthly": 10}).json()
+    same = admin.post("/predict", json={**ROW, "Contract": "One year", "MonthlyCharges": 75}).json()
+    assert r["risk_after"] == same["probability"] < r["risk_before"]
+
+
+def test_admin_page_shows_measured_numbers(loaded):
+    m = loaded.get("/api/admin/model").json()
+    assert m["test_rows"] == 1409 and m["drift"]["customers"] == 1409 and len(m["leaderboard"]) == 4
+
+
+def test_pages_and_health(visitor):
+    assert visitor.get("/health").json()["status"] == "ok"
+    for path in ("/", "/customers", "/check", "/results", "/admin"):
+        r = visitor.get(path)
+        assert r.status_code == 200 and "Content-Security-Policy" in r.headers
+    assert "https://" not in visitor.get("/").text + visitor.get("/static/app.css").text

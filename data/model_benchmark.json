@@ -1,62 +1,82 @@
 {
-  "tournament_timestamp": "2026-10-31T11:58:25Z",
-  "total_models_evaluated": 4,
-  "champion_model": "Random_Forest",
-  "champion_metrics": {
-    "algorithm": "Random_Forest",
-    "model_family": "Ensemble Bagging",
-    "accuracy": 0.8,
-    "precision": 1.0,
-    "recall": 0.5,
-    "f1_score": 0.6667,
-    "roc_auc": 0.8333,
-    "train_time_sec": 0.1039,
-    "inference_latency_ms": 1.316
+  "algorithm": "LightGBM",
+  "decision_threshold": 0.3216,
+  "high_threshold": 0.4827,
+  "metrics": {
+    "accuracy": 0.7693,
+    "precision": 0.5483,
+    "recall": 0.7433,
+    "f1_score": 0.6311,
+    "roc_auc": 0.8416,
+    "false_alarm_rate": 0.2213
+  },
+  "levels": {
+    "HIGH": {
+      "customers": 306,
+      "left_rate": 0.6471
+    },
+    "MEDIUM": {
+      "customers": 201,
+      "left_rate": 0.398
+    },
+    "LOW": {
+      "customers": 902,
+      "left_rate": 0.1064
+    }
   },
   "leaderboard": [
     {
-      "algorithm": "Random_Forest",
-      "model_family": "Ensemble Bagging",
-      "accuracy": 0.8,
-      "precision": 1.0,
-      "recall": 0.5,
-      "f1_score": 0.6667,
-      "roc_auc": 0.8333,
-      "train_time_sec": 0.1039,
-      "inference_latency_ms": 1.316
+      "algorithm": "LightGBM",
+      "model_family": "Gradient boosting",
+      "accuracy": 0.7755,
+      "precision": 0.5572,
+      "recall": 0.7498,
+      "f1_score": 0.6393,
+      "roc_auc": 0.8454,
+      "false_alarm_rate": 0.2153,
+      "decision_threshold": 0.3216,
+      "cv_seconds": 0.5
     },
     {
       "algorithm": "XGBoost",
-      "model_family": "Extreme Gradient Boosting",
-      "accuracy": 0.8,
-      "precision": 1.0,
-      "recall": 0.5,
-      "f1_score": 0.6667,
-      "roc_auc": 0.8333,
-      "train_time_sec": 0.1162,
-      "inference_latency_ms": 0.827
+      "model_family": "Gradient boosting",
+      "accuracy": 0.7723,
+      "precision": 0.5522,
+      "recall": 0.7498,
+      "f1_score": 0.636,
+      "roc_auc": 0.8453,
+      "false_alarm_rate": 0.2196,
+      "decision_threshold": 0.3146,
+      "cv_seconds": 0.7
     },
     {
-      "algorithm": "Logistic_Regression",
-      "model_family": "Linear Baseline",
-      "accuracy": 0.8,
-      "precision": 1.0,
-      "recall": 0.5,
-      "f1_score": 0.6667,
-      "roc_auc": 0.6667,
-      "train_time_sec": 0.0212,
-      "inference_latency_ms": 0.426
+      "algorithm": "Random Forest",
+      "model_family": "Bagged trees",
+      "accuracy": 0.7756,
+      "precision": 0.5574,
+      "recall": 0.7505,
+      "f1_score": 0.6397,
+      "roc_auc": 0.8436,
+      "false_alarm_rate": 0.2153,
+      "decision_threshold": 0.3287,
+      "cv_seconds": 4.0
     },
     {
-      "algorithm": "LightGBM",
-      "model_family": "Histogram Boosting",
-      "accuracy": 0.6,
-      "precision": 0.0,
-      "recall": 0.0,
-      "f1_score": 0.0,
-      "roc_auc": 0.5,
-      "train_time_sec": 2.0159,
-      "inference_latency_ms": 1.255
+      "algorithm": "Logistic Regression",
+      "model_family": "Linear",
+      "accuracy": 0.7696,
+      "precision": 0.5481,
+      "recall": 0.7505,
+      "f1_score": 0.6335,
+      "roc_auc": 0.8401,
+      "false_alarm_rate": 0.2235,
+      "decision_threshold": 0.3183,
+      "cv_seconds": 0.1
     }
-  ]
+  ],
+  "source": "telco_customers.csv",
+  "train_rows": 5634,
+  "test_rows": 1409,
+  "churn_rate": 0.2654,
+  "trained_at": "2026-12-24T15:18:46+00:00"
 }

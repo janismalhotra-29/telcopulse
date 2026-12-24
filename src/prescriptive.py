@@ -1,184 +1,85 @@
-"""
-src/prescriptive.py
-Prescriptive Decision Engine & Financial ROI / Cost-Benefit Simulation.
-Translates predictive churn probabilities into actionable retention interventions and economic value.
-"""
+"""Choose a retention offer for each customer by asking the model what each change would do.
 
-import os
-import json
+The estimate compares customers who differ only in the changed detail. It shows a pattern in past
+customers, not proof that the offer causes them to stay, so the UI always calls it an estimate.
+"""
 import numpy as np
+import pandas as pd
 
-def calculate_clv(tenure: int, monthly_charges: float, contract: str, profit_margin: float = 0.75) -> dict:
-    """
-    Calculate estimated Customer Lifetime Value (CLV) based on contract stability and spending.
-    """
-    # Expected remaining lifetime in months
-    if contract == "Two year":
-        expected_remaining_months = max(18, 24 - (tenure % 24))
-    elif contract == "One year":
-        expected_remaining_months = max(9, 12 - (tenure % 12))
-    else:  # Month-to-month
-        expected_remaining_months = max(3.0, min(14.0, float(tenure) * 0.35 + 2.0))
+from src.config import FEATURES
 
-    clv = round(float(monthly_charges) * expected_remaining_months * profit_margin, 2)
-    annual_spend = round(float(monthly_charges) * 12.0, 2)
+DEFAULT_COSTS = {"discount_1yr": 10.0, "discount_2yr": 15.0, "support_cost": 5.0, "security_cost": 4.0}
+CALL = {"key": "call", "title": "Friendly check-in call",
+        "detail": "Ask how things are going and fix any problem. No discount needed."}
 
-    return {
-        "clv_amount": clv,
-        "annual_spend": annual_spend,
-        "expected_remaining_months": round(expected_remaining_months, 1)
-    }
 
-def recommend_prescriptive_strategy(customer: dict, probability: float, risk_level: str) -> dict:
-    """
-    Generate prescriptive business interventions tailored to the customer's specific risk drivers.
-    """
-    tenure = customer.get("tenure", 12)
-    monthly_charges = customer.get("MonthlyCharges", 65.0)
-    contract = customer.get("Contract", "Month-to-month")
-    internet = customer.get("InternetService", "Fiber optic")
+def offer_catalogue(costs):
+    c = {**DEFAULT_COSTS, **costs}
+    m2m = lambda d: d["Contract"] == "Month-to-month"  # noqa: E731
+    net = lambda d: d["InternetService"] != "No"  # noqa: E731
+    d1, d2 = c["discount_1yr"], c["discount_2yr"]
+    return [
+        {"key": "contract_1yr", "title": f"1-year contract with {d1:g}% off", "cost": d1, "discount": d1,
+         "detail": f"Move to a 1-year contract and take {d1:g}% off the monthly bill for that year.",
+         "applies": m2m, "change": {"Contract": "One year"}},
+        {"key": "contract_1yr_support", "title": f"1-year contract with {d1:g}% off, plus free tech support",
+         "cost": d1 + c["support_cost"], "discount": d1,
+         "detail": f"Move to a 1-year contract, take {d1:g}% off the monthly bill, and add tech support at no charge.",
+         "applies": lambda d: m2m(d) & net(d) & (d["TechSupport"] == "No"),
+         "change": {"Contract": "One year", "TechSupport": "Yes"}},
+        {"key": "contract_2yr", "title": f"2-year contract with {d2:g}% off", "cost": d2, "discount": d2,
+         "detail": f"Extend to a 2-year contract and take {d2:g}% off the monthly bill.",
+         "applies": lambda d: d["Contract"] == "One year", "change": {"Contract": "Two year"}},
+        {"key": "support", "title": "Free tech support for a year", "cost": c["support_cost"], "discount": 0,
+         "detail": "Add tech support to their plan at no charge for 12 months.",
+         "applies": lambda d: net(d) & (d["TechSupport"] == "No"), "change": {"TechSupport": "Yes"}},
+        {"key": "security", "title": "Free online security for a year", "cost": c["security_cost"], "discount": 0,
+         "detail": "Add online security to their plan at no charge for 12 months.",
+         "applies": lambda d: net(d) & (d["OnlineSecurity"] == "No"), "change": {"OnlineSecurity": "Yes"}},
+    ]
 
-    clv_meta = calculate_clv(tenure, monthly_charges, contract)
-    clv = clv_meta["clv_amount"]
 
-    if risk_level == "HIGH":
-        if contract == "Month-to-month" and internet == "Fiber optic":
-            action = {
-                "campaign_name": "Fiber Elite Contract Lock-In",
-                "recommended_action": "Proactively offer 12-Month Contract with $15/mo discount + complimentary Premium Wi-Fi 6 Router upgrade.",
-                "action_channel": "Dedicated Retention Specialist Outbound Call",
-                "incentive_budget": 90.0,
-                "projected_success_rate": 0.62,
-                "urgency": "CRITICAL (Execute within 48h)"
-            }
-        elif contract == "Month-to-month":
-            action = {
-                "campaign_name": "Annual Commitment Bridge Offer",
-                "recommended_action": "Offer first 3 months at 20% off upon switching from Month-to-month to 1-Year Contract.",
-                "action_channel": "In-App Push + Email Campaign with 1-Click Renewal",
-                "incentive_budget": 45.0,
-                "projected_success_rate": 0.54,
-                "urgency": "HIGH (Execute within 5 days)"
-            }
+def price_offers(pipeline, X_model, yearly, prob, costs):
+    """Score every offer for every customer. Returns one list of offers per customer, best first."""
+    yearly, prob = np.asarray(yearly, float), np.asarray(prob, float)
+    per_customer = [[] for _ in range(len(X_model))]
+    for offer in offer_catalogue(costs):
+        mask = offer["applies"](X_model).to_numpy()
+        if not mask.any():
+            continue
+        changed = X_model.loc[mask, FEATURES].copy()
+        for col, val in offer["change"].items():
+            changed[col] = val
+        changed["MonthlyCharges"] *= 1 - offer["discount"] / 100
+        after = pipeline.predict_proba(changed)[:, 1]
+        for i, p_new in zip(np.flatnonzero(mask), after):
+            cost = yearly[i] * offer["cost"] / 100
+            # Income kept because fewer such customers leave, minus the offer's cost for those who stay.
+            gain = (prob[i] - p_new) * yearly[i] - cost * (1 - p_new)
+            if p_new < prob[i] - 0.01:
+                per_customer[i].append({
+                    "key": offer["key"], "title": offer["title"], "detail": offer["detail"],
+                    "risk_after": round(float(p_new), 4), "yearly_cost": round(float(cost), 2),
+                    "expected_gain": round(float(gain), 2)})
+    for i, options in enumerate(per_customer):
+        options.sort(key=lambda o: -o["expected_gain"])
+        call = {**CALL, "risk_after": None, "yearly_cost": 0.0, "expected_gain": None}
+        if options and options[0]["expected_gain"] > 0:
+            options.append(call)
         else:
-            action = {
-                "campaign_name": "VIP Concierge Care",
-                "recommended_action": "Schedule comprehensive account review with technical performance check on broadband line.",
-                "action_channel": "Account Manager Outreach",
-                "incentive_budget": 30.0,
-                "projected_success_rate": 0.48,
-                "urgency": "HIGH (Execute within 7 days)"
-            }
-    elif risk_level == "MEDIUM":
-        action = {
-            "campaign_name": "Proactive Value Optimization",
-            "recommended_action": "Send personalized digital check-in survey and offer complimentary speed boost or streaming add-on for 6 months.",
-            "action_channel": "Automated Personalized Email & SMS",
-            "incentive_budget": 20.0,
-            "projected_success_rate": 0.72,
-            "urgency": "MODERATE (Execute within 14 days)"
-        }
-    else:  # LOW
-        action = {
-            "campaign_name": "Loyalty Advocacy & Referral Program",
-            "recommended_action": "Enroll in loyalty rewards tier with double referral points and automated satisfaction check.",
-            "action_channel": "Standard Portal Notification",
-            "incentive_budget": 5.0,
-            "projected_success_rate": 0.95,
-            "urgency": "ROUTINE"
-        }
+            options.insert(0, call)
+    return per_customer
 
-    # Calculate expected net financial ROI of the action
-    projected_retained_value = round(clv * action["projected_success_rate"], 2)
-    net_roi = round(projected_retained_value - action["incentive_budget"], 2)
 
-    return {
-        "risk_level": risk_level,
-        "clv_metrics": clv_meta,
-        "prescriptive_intervention": action,
-        "economic_value": {
-            "customer_clv": clv,
-            "incentive_cost": action["incentive_budget"],
-            "expected_retained_value": projected_retained_value,
-            "net_roi": net_roi
-        }
-    }
-
-def simulate_financial_roi(
-    customer_cohort_size: int = 1000,
-    churn_rate: float = 0.265,
-    avg_annual_clv: float = 1100.0,
-    intervention_cost: float = 60.0,
-    intervention_success_rate: float = 0.55
-) -> dict:
-    """
-    Simulate financial cost-benefit comparison between:
-    1. Default Standard Threshold (0.50) -> Low Recall (~50%)
-    2. Recall-Optimized MLOps Threshold (0.23) -> High Recall (~85%)
-    """
-    total_churners = int(customer_cohort_size * churn_rate)
-
-    # Threshold 0.50 (Standard baseline)
-    recall_standard = 0.52
-    precision_standard = 0.70
-    caught_standard = int(total_churners * recall_standard)
-    false_positives_standard = int(caught_standard * ((1 - precision_standard) / precision_standard))
-    retained_standard = int(caught_standard * intervention_success_rate)
-    revenue_saved_standard = retained_standard * avg_annual_clv
-    campaign_cost_standard = (caught_standard + false_positives_standard) * intervention_cost
-    net_profit_standard = revenue_saved_standard - campaign_cost_standard
-
-    # Threshold 0.23 (Tuned Recall-first MLOps policy)
-    recall_tuned = 0.84
-    precision_tuned = 0.54
-    caught_tuned = int(total_churners * recall_tuned)
-    false_positives_tuned = int(caught_tuned * ((1 - precision_tuned) / precision_tuned))
-    retained_tuned = int(caught_tuned * intervention_success_rate)
-    revenue_saved_tuned = retained_tuned * avg_annual_clv
-    campaign_cost_tuned = (caught_tuned + false_positives_tuned) * intervention_cost
-    net_profit_tuned = revenue_saved_tuned - campaign_cost_tuned
-
-    additional_net_savings = net_profit_tuned - net_profit_standard
-    roi_uplift_pct = round(((net_profit_tuned - net_profit_standard) / max(1.0, net_profit_standard)) * 100, 1)
-
-    return {
-        "cohort_size": customer_cohort_size,
-        "true_churners_in_cohort": total_churners,
-        "standard_baseline_threshold_0_50": {
-            "recall": recall_standard,
-            "churners_identified": caught_standard,
-            "churners_missed": total_churners - caught_standard,
-            "customers_retained": retained_standard,
-            "gross_revenue_preserved": revenue_saved_standard,
-            "campaign_cost": campaign_cost_standard,
-            "net_financial_gain": net_profit_standard
-        },
-        "recall_tuned_mlops_threshold": {
-            "threshold_value": 0.23,
-            "recall": recall_tuned,
-            "churners_identified": caught_tuned,
-            "churners_missed": total_churners - caught_tuned,
-            "customers_retained": retained_tuned,
-            "gross_revenue_preserved": revenue_saved_tuned,
-            "campaign_cost": campaign_cost_tuned,
-            "net_financial_gain": net_profit_tuned
-        },
-        "business_value_delivered": {
-            "additional_churners_saved": retained_tuned - retained_standard,
-            "additional_net_profit_saved": additional_net_savings,
-            "roi_uplift_percent": f"+{roi_uplift_pct}%"
-        }
-    }
-
-if __name__ == "__main__":
-    test_customer = {
-        "tenure": 3,
-        "MonthlyCharges": 85.0,
-        "TotalCharges": 255.0,
-        "Contract": "Month-to-month",
-        "InternetService": "Fiber optic"
-    }
-    strat = recommend_prescriptive_strategy(test_customer, probability=0.82, risk_level="HIGH")
-    print(json.dumps(strat, indent=2))
-    sim = simulate_financial_roi()
-    print(f"\nNet Annual Savings vs Baseline: ${sim['business_value_delivered']['additional_net_profit_saved']:,}")
+def estimate_savings(metrics, cohort_size=1000, churn_rate=0.265, yearly_bill=780.0, offer_cost=60.0, acceptance_rate=0.3):
+    """Savings estimate built on the model's measured hold-out results, not assumed ones."""
+    leavers = cohort_size * churn_rate
+    reached = leavers * metrics["recall"]
+    false_alarms = (cohort_size - leavers) * metrics["false_alarm_rate"]
+    kept = reached * acceptance_rate
+    # Customers who would have stayed anyway also take the offer, so they are part of its cost.
+    cost = (reached + false_alarms) * acceptance_rate * offer_cost
+    income = kept * yearly_bill
+    return {"cohort_size": cohort_size, "expected_leavers": round(leavers), "leavers_reached": round(reached),
+            "customers_contacted": round(reached + false_alarms), "customers_kept": round(kept),
+            "income_kept": round(income, 2), "offer_cost": round(cost, 2), "net_gain": round(income - cost, 2)}

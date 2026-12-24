@@ -4,20 +4,20 @@ venv/
 env/
 __pycache__/
 *.py[cod]
-*$py.class
 
-# MLflow Tracking Data
+# Local data: accounts, customers and offers
+data/telcopulse.db*
+data/drift_report.json
+
+# MLflow files
 mlruns/
-mlruns.db
 
-# Model Binary Artifacts
+# Models: only the one in use is kept
 *.pkl
+*.pkl.tmp
 !churn_model.pkl
 
-# Pytest Caches
 .pytest_cache/
-
-# Operating System Files
 .DS_Store
 Thumbs.db
 *.zip

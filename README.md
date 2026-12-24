@@ -28,14 +28,16 @@ uvicorn src.app:app --port 8000
 | :--- | :--- |
 | Dashboard | Totals and graphs of the loaded customers. Click a graph or use the filters and everything updates |
 | Customers to call | A ranked list with the reasons, a suggested offer and an approve button |
+| Campaign planner | Set the calls, budget and call cost. It picks the customers and offers worth the most, and approves them in one step |
 | Churn prediction | Sliders, a risk gauge, the reasons as a graph, and a before-and-after offer simulator |
 | Analytics and savings | Savings simulator, how long customers stay, and what extra services change |
 | Results | Approved offers, and who stayed or left |
-| Model performance | Algorithm comparison, SHAP influence, risk level check, MLflow runs |
+| Model performance | Algorithm comparison, SHAP influence, cut-off explorer, fairness check, MLflow runs |
+| Report | A page to print or save as PDF, from the dashboard |
 | Monitoring | Data drift and service numbers |
 | Settings | Training, offer costs, currency, team, API keys |
 
-Every graph has a "Show the numbers" table. The dashboard has no month-by-month trend, because the dataset has no dates. It shows risk by time as a customer instead. In testing mode it opens with the sample customers.
+Every graph has a "Show the numbers" table. The dashboard has no month-by-month trend, because the dataset has no dates. It shows risk by time as a customer instead. Upload a new list each month and "Your lists over time" shows whether risk is rising or falling. In testing mode it opens with the sample customers. Every page has light and dark colours, and each customer has a call script and a message to copy.
 
 Approving an offer adds the customer to the call list. TelcoPulse does not send messages to customers. A CRM can read approved offers from `GET /api/offers`.
 
@@ -86,6 +88,10 @@ The first three are nearly tied. LightGBM is ahead by a very small margin.
 - Reasons come from SHAP values, turned into plain sentences.
 - Each offer is priced by asking the model for the risk after the change. This is a pattern in past customers, not proof that the offer causes them to stay.
 
+**Campaign planner.** Each offer has an expected value: the income kept because the risk falls, minus the cost of the offer, times the share of customers who say yes, minus the cost of the call. Choosing the best customers under a call limit and a budget is a knapsack problem. The planner puts a price on the budget and searches for the price at which the best customers just fit (Lagrangian relaxation), then fills any budget left. Tests compare it with trying every possible choice on small cases.
+
+**Fairness check.** The model does not use gender, age or family details, but results can still differ. On the held-back customers, 40% of people aged 65 and over who stayed were flagged by mistake, against 20% of younger people. Older customers in this dataset also leave more often (44% against 23%). A mistake here means an extra call or offer, not a refusal.
+
 **Limits.** The data is one public sample with bills in US dollars. A company should train on its own customers (Settings, Training) before relying on the results.
 
 ## Commands
@@ -95,7 +101,7 @@ python -m src.train                       # train again and rebuild the sample f
 python -m src.benchmark                   # compare the algorithms only
 python -m src.drift --data list.csv       # compare a file with the training customers
 python -m src.retrain --data labelled.csv # train on new data, keep it only if better
-pytest tests/                             # 70 tests, using a temporary database
+pytest tests/                             # 103 tests, using a temporary database
 mlflow ui --backend-store-uri sqlite:///mlflow.db
 ```
 
@@ -141,6 +147,7 @@ docker run -p 8000:8000 -v telcopulse-data:/app/store -e TELCOPULSE_LOGIN=on -e 
 | `src/explain.py` | SHAP reasons |
 | `src/prescriptive.py` | Offers and savings estimate |
 | `src/pipeline.py`, `train.py`, `benchmark.py`, `retrain.py` | Building the model |
+| `src/planner.py` | Chooses who to call within the limits |
 | `src/insights.py` | Numbers behind the dashboard graphs |
 | `src/drift.py` | Compares new customers with the training customers (PSI and KS test) |
 | `src/auth.py`, `src/store.py` | Sign-in and database |

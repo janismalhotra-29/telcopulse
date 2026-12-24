@@ -20,12 +20,15 @@ def _table(batch_id):
     with _lock:
         if _cache.get("id") != batch_id:
             with db() as con:
-                rows = con.execute("SELECT customer_id,tenure,prob,level,yearly,expected_loss,details,reasons FROM customers WHERE batch_id=?",
+                rows = con.execute("SELECT customer_id,tenure,monthly,prob,level,yearly,expected_loss,details,reasons,offers FROM customers WHERE batch_id=?",
                                    (batch_id,)).fetchall()
             df = pd.DataFrame([dict(r) for r in rows])
             details = df.pop("details").map(json.loads)
             df["contract"], df["internet"] = details.map(lambda d: d["Contract"]), details.map(lambda d: d["InternetService"])
             df["reasons"] = df["reasons"].map(lambda r: [x["feature"] for x in json.loads(r)["up"]])
+            best = df.pop("offers").map(lambda o: json.loads(o)[0])
+            df["offer"], df["offer_key"] = best.map(lambda o: o["title"]), best.map(lambda o: o["key"])
+            df["gain"], df["cost"] = best.map(lambda o: o["expected_gain"] or 0.0), best.map(lambda o: o["yearly_cost"])
             df["tenure_group"] = pd.cut(df["tenure"], TENURE_EDGES, labels=TENURE_NAMES).astype(str)
             _cache.update(id=batch_id, df=df)
         return _cache["df"]
@@ -56,6 +59,8 @@ def dashboard(batch_id, chosen):
     sel = pick()
     risky = sel[sel["level"] != "LOW"]
     reasons = risky["reasons"].explode().dropna().value_counts()
+    # The map shows at most 700 dots so it stays readable. The same customers are picked every time.
+    dots = sel if len(sel) <= 700 else sel.sample(700, random_state=1)
     counts = np.histogram(sel["prob"], bins=np.linspace(0, 1, 11))[0]
     return {
         "customers": len(sel), "all_customers": len(df), "at_risk": len(risky), "yearly": round(float(sel["yearly"].sum()), 2),
@@ -64,8 +69,24 @@ def dashboard(batch_id, chosen):
         "groups": {d: groups(d) for d in DIMENSIONS},
         "reasons": [{"name": k, "customers": int(v)} for k, v in reasons.items()],
         "spread": [int(c) for c in counts],
+        "map": [[r.customer_id, r.monthly, round(r.prob * 100, 1), r.level] for r in dots.itertuples()],
         "top_ids": risky.sort_values("expected_loss", ascending=False)["customer_id"].head(6).tolist(),
     }
+
+
+def plan(batch_id, busy, calls, budget, acceptance, call_cost):
+    """Who to call for the most value. `busy` holds customers who already have an offer."""
+    from src import planner
+    df = _table(batch_id)
+    df = df[(df["level"] != "LOW") & (df["offer_key"] != "call") & ~df["customer_id"].isin(busy)].reset_index(drop=True)
+    value, cost = planner.expected_values(df["gain"], df["cost"], acceptance, call_cost)
+    picked = planner.choose(value, cost, calls, budget) if len(df) else np.array([], dtype=int)
+    chosen = df.iloc[picked]
+    offers = chosen["offer"].value_counts()
+    return {"candidates": len(df), "calls": len(picked), "expected_value": round(float(value[picked].sum()), 2),
+            "offer_spend": round(float(cost[picked].sum()), 2), "call_spend": round(len(picked) * call_cost, 2),
+            "expected_yes": round(len(picked) * acceptance), "offers": [{"name": k, "customers": int(v)} for k, v in offers.items()],
+            "curves": planner.curves(value, df["yearly"]), "ids": chosen["customer_id"].tolist()}
 
 
 @lru_cache(maxsize=1)
@@ -93,3 +114,30 @@ def past_customers():
                          "with_customers": int(w.sum()), "without_customers": int(wo.sum())})
     return {"customers": len(df), "left": int(left.sum()), "services": services,
             "still_here": {c: still_here(df[df["Contract"] == c], left[df["Contract"] == c]) for c in config.CONTRACTS}}
+
+
+@lru_cache(maxsize=2)
+def model_checks(_trained_at):
+    """How the model behaves on the 1,409 test customers: at every cut-off, and for different groups of people."""
+    from src.pipeline import load_training_data
+    from src.service import model
+    from src.train import split
+    a, raw = model(), pd.read_csv(config.DATA_PATH)
+    X, y = load_training_data(raw)
+    _, X_te, _, y_te = split(X, y)
+    p, y_te, who = a["pipeline"].predict_proba(X_te)[:, 1], y_te.to_numpy(), raw.loc[X_te.index]
+    rows = []
+    for cut in range(5, 91):
+        flag = p >= cut / 100
+        hit, wrong = int((flag & (y_te == 1)).sum()), int((flag & (y_te == 0)).sum())
+        rows.append({"cut": cut, "flagged": hit + wrong, "caught": hit, "missed": int(y_te.sum()) - hit, "false_alarms": wrong,
+                     "recall": round(hit / y_te.sum(), 4), "precision": round(hit / (hit + wrong), 4) if hit + wrong else None})
+    flag = p >= a["decision_threshold"]
+    groups = []
+    for name, mask in (("Women", who["gender"] == "Female"), ("Men", who["gender"] == "Male"),
+                       ("Under 65", who["SeniorCitizen"] == 0), ("65 and over", who["SeniorCitizen"] == 1),
+                       ("With a partner", who["Partner"] == "Yes"), ("No partner", who["Partner"] == "No")):
+        m = mask.to_numpy()
+        groups.append({"name": name, "customers": int(m.sum()), "left": round(float(y_te[m].mean()), 4), "flagged": round(float(flag[m].mean()), 4),
+                       "caught": round(float(flag[m & (y_te == 1)].mean()), 4), "false_alarms": round(float(flag[m & (y_te == 0)].mean()), 4)})
+    return {"customers": len(y_te), "left": int(y_te.sum()), "in_use": round(a["decision_threshold"] * 100), "cutoffs": rows, "groups": groups}

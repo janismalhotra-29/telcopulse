@@ -1,7 +1,19 @@
 "use strict";
 // The pages with graphs. Every number comes from the API; none are written here.
-const RISK = { HIGH: "#c0392b", MEDIUM: "#d98a1f", LOW: "#2f8a63" };
-const CONTRACT_COLOR = { "Month-to-month": "#8f2440", "One year": "#c07f1e", "Two year": "#1779ad" };
+const THEMES = {
+  light: { HIGH: "#c0392b", MEDIUM: "#d98a1f", LOW: "#2f8a63", c1: "#8f2440", c2: "#c07f1e", c3: "#1779ad", main: "#7a1f35", mute: "#c9aab3", grid: "#ece7ea", text: "#665a61", ink: "#2a1d24", card: "#ffffff" },
+  dark: { HIGH: "#e0484f", MEDIUM: "#b59a18", LOW: "#1f9c8c", c1: "#e0507f", c2: "#ab8a1c", c3: "#3f98cc", main: "#e0507f", mute: "#6b4a55", grid: "#392a30", text: "#bfaeb5", ink: "#f4edf0", card: "#1f1619" } };
+const C = {}, RISK = {}, CONTRACT_COLOR = {};
+function setTheme(name, save) {
+  document.documentElement.dataset.theme = name;
+  Object.assign(C, THEMES[name]);
+  for (const k of ["HIGH", "MEDIUM", "LOW"]) RISK[k] = C[k];
+  Object.assign(CONTRACT_COLOR, { "Month-to-month": C.c1, "One year": C.c2, "Two year": C.c3 });
+  Chart.defaults.color = C.text; Chart.defaults.scale.grid.color = C.grid; Chart.defaults.elements.arc.borderColor = C.card;
+  if (save) try { localStorage.setItem("telcopulse-theme", name); } catch { /* the choice just isn't remembered */ }
+}
+function savedTheme() { try { return localStorage.getItem("telcopulse-theme"); } catch { return null; } }
+setTheme(savedTheme() === "dark" ? "dark" : "light");
 const CONTRACT_NAME = { "Month-to-month": "Month-to-month", "One year": "1 year", "Two year": "2 years" };
 const INTERNET_NAME = { "Fiber optic": "Fibre", DSL: "DSL", No: "No internet" };
 const pct1 = x => (x * 100).toFixed(1) + "%";
@@ -9,6 +21,7 @@ const short = v => (v < 0 ? "-" : "") + me.currency + Intl.NumberFormat(undefine
 
 /* ---------- Icons ---------- */
 const ICONS = {
+  "/planner": "M12 2v4M12 18v4M2 12h4M18 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", theme: "M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z",
   "/": "M3 3h8v10H3zM13 3h8v6h-8zM13 11h8v10h-8zM3 15h8v6H3z", "/customers": "M5 3h4l2 5-3 2a11 11 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z",
   "/check": "M4 18a8 8 0 1 1 16 0M12 18l4-6", "/analytics": "M3 21h18M5 17l5-6 4 3 6-8", "/results": "M4 12l5 5L20 6",
   "/model": "M4 21V10M10 21V4M16 21v-8M21 21H2", "/monitoring": "M2 12h4l3-8 5 16 3-8h5", "/admin": "M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6" };
@@ -25,10 +38,8 @@ function clearCharts() { charts.forEach(c => c.destroy()); charts = []; }
 function mountCharts() { waitingMounts.splice(0).forEach(f => f()); }
 Chart.defaults.font.family = "Jakarta, system-ui, sans-serif";
 Chart.defaults.font.size = 13;
-Chart.defaults.color = "#665a61";
 Chart.defaults.maintainAspectRatio = false;
 Chart.defaults.animation.duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450;
-Chart.defaults.scale.grid.color = "#ece7ea";
 Chart.defaults.scale.border.display = false;
 Object.assign(Chart.defaults.plugins.tooltip, { backgroundColor: "#1b0f13", padding: 11, cornerRadius: 8, titleFont: { size: 13 }, bodyFont: { size: 13 }, boxPadding: 4 });
 Object.assign(Chart.defaults.plugins.legend.labels, { boxWidth: 12, boxHeight: 12 });
@@ -41,7 +52,7 @@ function plot(height, label, make, ref = {}, extra) {
   return h("div", { class: "plot", style: `height:${height}px` }, canvas, extra);
 }
 /* Titled card with a graph, optional controls, and the same numbers as a table. */
-function chartCard(title, sub, height, make, { ref = {}, size = "", controls, extra, below, format = n0 } = {}) {
+function chartCard(title, sub, height, make, { ref = {}, size = "", controls, extra, below, above, noTable, format = n0 } = {}) {
   const body = h("div", { class: "tablewrap" });
   const fill = () => {
     const d = ref.chart?.data; if (!d) return;
@@ -52,7 +63,7 @@ function chartCard(title, sub, height, make, { ref = {}, size = "", controls, ex
   };
   const details = h("details", { ontoggle: fill }, h("summary", {}, "Show the numbers"), body);
   ref.refresh = () => details.open && fill();
-  return h("div", { class: `card ${size}` }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, title), sub && h("p", { class: "sub" }, sub)), controls), plot(height, title, make, ref, extra), below, details);
+  return h("div", { class: `card ${size}` }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, title), sub && h("p", { class: "sub" }, sub)), controls), above, plot(height, title, make, ref, extra), below, !noTable && details);
 }
 function segments(options, value, onpick) {
   const el = h("div", { class: "seg", role: "group" }, options.map(([k, t]) => h("button", { type: "button", "aria-pressed": String(k === value), onclick: e => { el.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b === e.currentTarget)); onpick(k); } }, t)));
@@ -81,7 +92,7 @@ async function dashboardPage() {
     h("section", { style: "margin-top:26px" }, uploader(() => { toast("Your customer list is ready"); render(); })), h("section", { class: "sheet", style: "margin-top:26px" }, columnsHelp()));
 
   let trendMode = "risk", barMode = "at_risk", turn = 0;
-  const donut = {}, trend = {}, contract = {}, internet = {}, why = {}, spread = {};
+  const dots = {}, donut = {}, trend = {}, contract = {}, internet = {}, why = {}, spread = {};
   const kpis = h("div", { class: "cards kpis" }), key = h("div", { class: "key" }), middle = h("div", { class: "center" });
   const heading = h("h1"), clear = h("button", { class: "link", onclick: () => { for (const k in chosen) { chosen[k] = ""; selects[k].value = ""; } load(); } }, "Clear filters");
   const top = h("tbody"), recent = h("div", { class: "stack" }), body = h("div");
@@ -107,9 +118,11 @@ async function dashboardPage() {
     draw();
     setData(donut, [G("level").map(g => g.customers)], [fade("level", Object.values(RISK))]);
     setData(trend, [trendValues()]);
-    for (const [ref, dim, colors] of [[contract, "contract", Object.values(CONTRACT_COLOR)], [internet, "internet", ["#8f2440", "#8f2440", "#8f2440"]]]) setData(ref, [barValues(dim)], [fade(dim, colors)]);
+    for (const [ref, dim, colors] of [[contract, "contract", Object.values(CONTRACT_COLOR)], [internet, "internet", [C.c1, C.c1, C.c1]]]) setData(ref, [barValues(dim)], [fade(dim, colors)]);
     if (why.chart) { why.chart.data.labels = d.reasons.map(r => r.name); setData(why, [d.reasons.map(r => r.customers)]); }
     setData(spread, [d.spread]);
+    if (dots.chart) { dots.chart.data.datasets = mapSets(); dots.chart.update(); }
+    mapNote.textContent = mapText();
   }
   function draw() {
     const filtered = Object.values(chosen).some(Boolean), r = d.results.counts;
@@ -131,14 +144,26 @@ async function dashboardPage() {
     if (!d.top.length) top.append(h("tr", {}, h("td", { colspan: 6 }, "Nobody at high or medium risk here.")));
     recent.replaceChildren(...(d.recent_offers.length ? d.recent_offers.map(o => h("div", { class: "row between", style: "flex-wrap:nowrap" }, h("div", {}, h("strong", {}, o.name || o.customer_id), h("p", { class: "muted small" }, o.title)), h("span", { class: "chip" }, STATUS[o.status]))) : [h("p", { class: "muted" }, "Approve an offer and it appears here.")]));
   }
+  const mapSets = () => Object.keys(LEVEL).map(k => ({ label: LEVEL[k], data: d.map.filter(m => m[3] === k).map(m => ({ x: m[1], y: m[2], id: m[0] })), backgroundColor: RISK[k] + "b0", borderColor: C.card, borderWidth: 1, pointRadius: 5, pointHoverRadius: 9 }));
+  const mapText = () => d.map.length < d.customers ? `Showing ${n0(d.map.length)} of ${n0(d.customers)} customers, picked at random. Click a dot to open one.` : "One dot per customer. Click a dot to open one.";
+  const mapNote = h("p", { class: "muted small", style: "margin:-6px 0 12px" }, mapText());
+  async function openDot(els) {
+    if (!els.length) return;
+    const e = els[0], id = dots.chart.data.datasets[e.datasetIndex].data[e.index].id;
+    try { openCustomer(await api("/api/customer?" + new URLSearchParams({ id })), load); } catch (err) { toast(err.message); }
+  }
+  const H = d.history, historyCard = H.length > 1
+    ? chartCard("Your lists over time", "Share of customers at risk in each uploaded list.", 290, () => ({ type: "line", data: { labels: H.map(x => new Date(x.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })), datasets: [{ label: "At risk", data: H.map(x => +(x.at_risk / x.customers * 100).toFixed(1)), borderColor: C.main, backgroundColor: C.main + "22", fill: true, borderWidth: 2.5, pointRadius: 5, pointHoverRadius: 8, pointBackgroundColor: C.card, pointBorderWidth: 2.5 }] },
+      options: { ...bySide, plugins: { legend: { display: false }, tooltip: { callbacks: { title: x => H[x[0].dataIndex].filename, label: x => ` ${x.parsed.y}% at risk`, afterLabel: x => ` ${n0(H[x.dataIndex].at_risk)} of ${plural(H[x.dataIndex].customers, "customer")}` } } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { callback: v => v + "%" } } } } }), { size: "w5", format: v => v + "%" })
+    : h("div", { class: "card w5" }, h("h2", {}, "Your lists over time"), h("p", { class: "sub" }, "Upload a new list each month and this becomes a graph of whether your risk is going up or down."), h("div", { class: "minis", style: "margin-top:18px" }, h("div", {}, h("span", {}, "First list"), h("strong", {}, H.length ? when(H[0].created_at) : "None")), h("div", {}, h("span", {}, "At risk"), h("strong", {}, H.length ? pct1(H[0].at_risk / H[0].customers) : "None"))));
   draw();
   const axisY = text => ({ beginAtZero: true, ticks: { callback: text, maxTicksLimit: 6 } });
   const bars1 = (dim, names, colors) => () => ({ type: "bar", data: { labels: G(dim).map(g => names[g.name]), datasets: [{ label: "Customers at risk", data: barValues(dim), backgroundColor: fade(dim, colors), ...barLook }] },
     options: { ...click(dim), plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => barMode === "at_risk" ? ` ${n0(c.parsed.y)} of ${n0(G(dim)[c.dataIndex].customers)} at risk` : ` ${money(c.parsed.y)} likely lost` } } }, scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: false, callback: i => { const t = names[G(dim)[i].name]; return t.length > 11 && t.startsWith("Month") ? ["Month-to-", "month"] : t; } } }, y: axisY(v => barMode === "at_risk" ? n0(v) : short(v)) } } });
   body.append(kpis,
     h("div", { class: "cards" },
-      chartCard("Risk by time as a customer", "Average for each group. Click a point to filter.", 340, () => ({ type: "line", data: { labels: G("tenure_group").map(g => g.name + " mo"), datasets: [{ label: "Average", data: trendValues(), borderColor: "#7a1f35", borderWidth: 2.5, tension: .35, fill: true, pointRadius: 5, pointHoverRadius: 8, pointBackgroundColor: "#fff", pointBorderWidth: 2.5,
-        backgroundColor: x => { const a = x.chart.chartArea; if (!a) return "transparent"; const g = x.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom); g.addColorStop(0, "#7a1f3540"); g.addColorStop(1, "#7a1f3503"); return g; } }] },
+      chartCard("Risk by time as a customer", "Average for each group. Click a point to filter.", 340, () => ({ type: "line", data: { labels: G("tenure_group").map(g => g.name + " mo"), datasets: [{ label: "Average", data: trendValues(), borderColor: C.main, borderWidth: 2.5, tension: .35, fill: true, pointRadius: 5, pointHoverRadius: 8, pointBackgroundColor: C.card, pointBorderWidth: 2.5,
+        backgroundColor: x => { const a = x.chart.chartArea; if (!a) return "transparent"; const g = x.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom); g.addColorStop(0, C.main + "40"); g.addColorStop(1, C.main + "03"); return g; } }] },
         options: { ...bySide, ...click("tenure_group"), plugins: { legend: { display: false }, tooltip: { callbacks: { title: x => G("tenure_group")[x[0].dataIndex].name + " months as a customer", label: x => trendMode === "risk" ? ` ${x.parsed.y}% average chance of leaving` : ` ${money(x.parsed.y)} likely lost a year`, afterLabel: x => ` ${plural(G("tenure_group")[x.dataIndex].customers, "customer")}` } } }, scales: { x: { grid: { display: false } }, y: axisY(v => trendMode === "risk" ? v + "%" : short(v)) } } }),
         { ref: Object.assign(trend, { format: v => trendText(v) }), size: "w8", controls: segments([["risk", "Chance of leaving"], ["money", "Money at risk"]], "risk", k => { trendMode = k; setData(trend, [trendValues()]); }) }),
       chartCard("Customers by risk", "Click a slice to filter.", 200, () => ({ type: "doughnut", data: { labels: Object.values(LEVEL), datasets: [{ label: "Customers", data: G("level").map(g => g.customers), backgroundColor: fade("level", Object.values(RISK)), borderWidth: 2, hoverOffset: 7 }] },
@@ -146,14 +171,16 @@ async function dashboardPage() {
     h("div", { class: "row between", style: "margin:24px 0 12px" }, h("h2", {}, "Where the risk is"), segments([["at_risk", "Customers"], ["money", "Money at risk"]], "at_risk", k => { barMode = k; for (const [r, dim] of [[contract, "contract"], [internet, "internet"]]) { r.chart.data.datasets[0].label = k === "at_risk" ? "Customers at risk" : "Likely yearly loss"; setData(r, [barValues(dim)]); } })),
     h("div", { class: "cards" },
       chartCard("By contract", "Click a bar to filter.", 215, bars1("contract", CONTRACT_NAME, Object.values(CONTRACT_COLOR)), { ref: Object.assign(contract, { format: v => barText(v) }), size: "w4" }),
-      chartCard("By internet service", "Click a bar to filter.", 215, bars1("internet", INTERNET_NAME, ["#8f2440", "#8f2440", "#8f2440"]), { ref: Object.assign(internet, { format: v => barText(v) }), size: "w4" }),
-      chartCard("Spread of risk", "How many customers sit at each chance of leaving.", 215, () => ({ type: "bar", data: { labels: d.spread.map((_, i) => `${i * 10}-${i * 10 + 10}%`), datasets: [{ label: "Customers", data: d.spread, backgroundColor: "#7a1f35", borderRadius: 4, barPercentage: .92, categoryPercentage: .95 }] }, options: { ...bySide, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } }, y: axisY(n0) } } }), { ref: spread, size: "w4" })),
+      chartCard("By internet service", "Click a bar to filter.", 215, bars1("internet", INTERNET_NAME, [C.c1, C.c1, C.c1]), { ref: Object.assign(internet, { format: v => barText(v) }), size: "w4" }),
+      chartCard("Spread of risk", "How many customers sit at each chance of leaving.", 215, () => ({ type: "bar", data: { labels: d.spread.map((_, i) => `${i * 10}-${i * 10 + 10}%`), datasets: [{ label: "Customers", data: d.spread, backgroundColor: C.main, borderRadius: 4, barPercentage: .92, categoryPercentage: .95 }] }, options: { ...bySide, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } }, y: axisY(n0) } } }), { ref: spread, size: "w4" })),
     h("div", { class: "cards" },
-      chartCard("Why customers may leave", "Among those at risk. One customer can have up to three reasons.", 290, () => ({ type: "bar", data: { labels: d.reasons.map(r => r.name), datasets: [{ label: "Customers", data: d.reasons.map(r => r.customers), backgroundColor: "#8f2440", borderRadius: 4, maxBarThickness: 24 }] }, options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0, maxTicksLimit: 6 } }, y: { grid: { display: false } } } } }), { ref: why, size: "w7" }),
-      h("div", { class: "card w5" }, h("div", { class: "card-head" }, h("h2", {}, "Latest offers"), h("a", { href: "/results" }, "See results")), recent),
+      chartCard("Why customers may leave", "Among those at risk. One customer can have up to three reasons.", 290, () => ({ type: "bar", data: { labels: d.reasons.map(r => r.name), datasets: [{ label: "Customers", data: d.reasons.map(r => r.customers), backgroundColor: C.c1, borderRadius: 4, maxBarThickness: 24 }] }, options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0, maxTicksLimit: 6 } }, y: { grid: { display: false } } } } }), { ref: why, size: "w7" }),
+      historyCard,
+      chartCard("Customer map", null, 380, () => ({ type: "scatter", data: { datasets: mapSets() }, options: { onClick: (_e, els) => openDot(els), onHover: pointer, animation: false, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: x => ` ${x.raw.id}: ${x.parsed.y}% chance of leaving, ${money(x.parsed.x, true)} a month` } } }, scales: { x: { title: { display: true, text: "Monthly bill" }, ticks: { callback: v => short(v) } }, y: { min: 0, max: 100, title: { display: true, text: "Chance of leaving" }, ticks: { callback: v => v + "%" } } } } }), { ref: dots, size: "w8", above: mapNote, noTable: true }),
+      h("div", { class: "card w4" }, h("div", { class: "card-head" }, h("h2", {}, "Latest offers"), h("a", { href: "/results" }, "See results")), recent),
       h("div", { class: "card w12" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Call these customers first"), h("p", { class: "sub" }, "Ranked by the money at risk. Click a customer for the full story.")), h("a", { href: "/customers" }, "See everyone")),
         h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Customer", "Contract", "Monthly bill", "Risk", "Offer", ""].map(t => h("th", { scope: "col" }, t)))), top)))));
-  return h("div", {}, heading, d.is_sample ? h("p", { class: "muted", style: "margin-top:4px" }, "These are sample customers from the public IBM dataset. Upload your own list to replace them.") : h("p", { class: "muted", style: "margin-top:4px" }, `From ${d.filename}`),
+  return h("div", {}, h("div", { class: "row between" }, heading, h("div", { class: "row" }, h("a", { class: "btn slim", href: "/report" }, "Print a report"), h("a", { class: "btn main slim", href: "/planner" }, "Plan a campaign"))), d.is_sample ? h("p", { class: "muted", style: "margin-top:4px" }, "These are sample customers from the public IBM dataset. Upload your own list to replace them.") : h("p", { class: "muted", style: "margin-top:4px" }, `From ${d.filename}`),
     h("div", { class: "filters" }, field("Risk", selects.level), field("Contract", selects.contract), field("Internet", selects.internet), field("Time as a customer", selects.tenure_group), clear), body);
 }
 
@@ -181,7 +208,7 @@ async function predictionPage() {
       last = r; problem.replaceChildren();
       middle.replaceChildren(h("strong", {}, pct1(r.probability)), h("span", {}, "chance of leaving"), h("div", { style: "margin-top:4px" }, risk(r.level)));
       money1.replaceChildren(h("div", {}, h("span", {}, "Pays a year"), h("strong", {}, money(r.yearly_bill))), h("div", {}, h("span", {}, "Likely loss"), h("strong", {}, money(r.yearly_bill * r.probability))));
-      setData(gauge, [[r.probability, 1 - r.probability]], [[RISK[r.level], "#ece7ea"]]);
+      setData(gauge, [[r.probability, 1 - r.probability]], [[RISK[r.level], C.grid]]);
       const all = [...r.reasons.up, ...r.reasons.down].sort((a, b) => b.effect - a.effect);
       drivers.chart.data.labels = all.map(x => x.text.length > 30 ? x.text.match(/.{1,30}(\s|$)/g).map(t => t.trim()) : x.text);
       setData(drivers, [all.map(x => x.effect)], [all.map(x => x.effect > 0 ? RISK.HIGH : RISK.LOW)]);
@@ -195,7 +222,7 @@ async function predictionPage() {
   waitingMounts.push(() => run());
   const page = h("div", {}, h("h1", {}, "Will this customer leave?"), h("div", { style: "margin-top:12px" }, problem),
     h("div", { class: "cards", style: "margin-top:16px" }, form,
-      h("div", { class: "card w5 stack" }, h("h2", {}, "Result"), plot(230, "Chance of leaving", () => ({ type: "doughnut", data: { labels: ["Leaves", "Stays"], datasets: [{ data: [0, 1], backgroundColor: [RISK.LOW, "#ece7ea"], borderWidth: 0, borderRadius: 6 }] }, options: { cutout: "80%", rotation: -135, circumference: 270, plugins: { legend: { display: false }, tooltip: { enabled: false } } } }), gauge, middle), money1)),
+      h("div", { class: "card w5 stack" }, h("h2", {}, "Result"), plot(230, "Chance of leaving", () => ({ type: "doughnut", data: { labels: ["Leaves", "Stays"], datasets: [{ data: [0, 1], backgroundColor: [RISK.LOW, C.grid], borderWidth: 0, borderRadius: 6 }] }, options: { cutout: "80%", rotation: -135, circumference: 270, plugins: { legend: { display: false }, tooltip: { enabled: false } } } }), gauge, middle), money1)),
     h("div", { class: "cards" }, chartCard("What drives this result", "Red pushes towards leaving, green towards staying. Longer means stronger.", 300, () => ({ type: "bar", data: { labels: [], datasets: [{ label: "Strength (SHAP value)", data: [], borderRadius: 4, maxBarThickness: 24 }] }, options: { indexAxis: "y", plugins: { legend: { display: false }, tooltip: { callbacks: { title: x => [].concat(x[0].label).join(" ").replace(/,/g, " "), label: x => ` ${x.parsed.x > 0 ? "Raises" : "Lowers"} the risk (${x.parsed.x.toFixed(2)})` } } }, scales: { x: { ticks: { maxTicksLimit: 6 } }, y: { grid: { display: false }, ticks: { autoSkip: false } } } } }), { ref: drivers, size: "w7", format: v => v.toFixed(2) }),
       h("div", { class: "card w5" }, h("h2", { style: "margin-bottom:8px" }, "Suggested offers"), offers)),
     h("div", { class: "cards" }, h("div", { class: "card w5" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Try your own offer"), h("p", { class: "sub" }, "See what a different deal would do."))), what),
@@ -219,7 +246,7 @@ async function analyticsPage() {
     try {
       const r = await api("/api/roi-simulation", { method: "POST", body: { cohort_size: f.cohort_size, churn_rate: f.churn / 100, yearly_bill: f.bill * 12, offer_cost: f.cost, acceptance_rate: f.accept / 100 } });
       if (mine !== turn) return;
-      setData(roi, [[r.income_kept, -r.offer_cost, r.net_gain]], [[RISK.LOW, "#c07f1e", r.net_gain >= 0 ? "#7a1f35" : RISK.HIGH]]);
+      setData(roi, [[r.income_kept, -r.offer_cost, r.net_gain]], [[RISK.LOW, C.c2, r.net_gain >= 0 ? C.main : RISK.HIGH]]);
       totals.replaceChildren(...[["Customers to call", n0(r.customers_contacted)], ["Leavers reached", `${n0(r.leavers_reached)} of ${n0(r.expected_leavers)}`], ["Customers kept", n0(r.customers_kept)], [r.net_gain >= 0 ? "Gain a year" : "Loss a year", money(Math.abs(r.net_gain))]].map(([t, v]) => h("div", {}, h("span", {}, t), h("strong", {}, v))));
     } catch (e) { toast(e.message); }
   }
@@ -232,7 +259,7 @@ async function analyticsPage() {
     h("div", { style: "margin:34px 0 14px" }, h("h2", {}, `What past customers did`), h("p", { class: "muted" }, `From ${n0(past.customers)} customers in the public IBM dataset, ${n0(past.left)} of whom left.`)),
     h("div", { class: "cards" }, chartCard("How long customers stay", "Share still a customer after each month, by contract. Click a name to hide it.", 310, () => ({ type: "line", data: { labels: past.still_here["One year"].map((_, i) => i), datasets: Object.entries(past.still_here).map(([k, v]) => ({ label: CONTRACT_NAME[k], data: v, borderColor: CONTRACT_COLOR[k], backgroundColor: CONTRACT_COLOR[k], borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 5 })) },
       options: { ...bySide, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { title: x => `After ${plural(+x[0].label, "month")}`, label: x => ` ${x.dataset.label}: ${x.parsed.y}% still here` } } }, scales: { x: { grid: { display: false }, title: { display: true, text: "Months as a customer" }, ticks: { callback: v => v % 12 ? null : v, autoSkip: false, maxRotation: 0 } }, y: { min: 0, max: 100, ticks: { callback: v => v + "%" } } } } }), { size: "w6", format: v => v + "%" }),
-      chartCard("Extra services and leaving", "Customers who left, with and without each service.", 310, () => ({ type: "bar", data: { labels: S.map(s => s.name), datasets: [["With the service", RISK.LOW], ["Without it", "#8f2440"]].map(([label, c], i) => ({ label, data: serviceData(mode)[i], backgroundColor: c, borderRadius: 4, maxBarThickness: 26 })) },
+      chartCard("Extra services and leaving", "Customers who left, with and without each service.", 310, () => ({ type: "bar", data: { labels: S.map(s => s.name), datasets: [["With the service", RISK.LOW], ["Without it", C.c1]].map(([label, c], i) => ({ label, data: serviceData(mode)[i], backgroundColor: c, borderRadius: 4, maxBarThickness: 26 })) },
         options: { ...bySide, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: x => ` ${x.dataset.label}: ${mode === "rate" ? x.parsed.y + "% left" : n0(x.parsed.y) + " left"}` } } }, scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, callback: i => S[i].name.split(" ") } }, y: { beginAtZero: true, ticks: { callback: v => mode === "rate" ? v + "%" : n0(v) } } } } }),
         { ref: Object.assign(service, { format: v => mode === "rate" ? v + "%" : n0(v) }), size: "w6", controls: segments([["rate", "Rate"], ["count", "Customers"]], "rate", k => { mode = k; setData(service, serviceData(k)); }) })));
 }
@@ -241,17 +268,18 @@ async function analyticsPage() {
 const adminOnly = () => h("div", { class: "stack" }, h("h1", {}, "Admins only"), h("p", { class: "lead" }, "Ask an admin if you need something from this page."), h("a", { class: "btn main", href: "/" }, "Go to the dashboard"));
 async function modelPage() {
   if (me.role !== "admin") return adminOnly();
-  const [m, ml] = await Promise.all([api("/api/admin/model"), api("/api/admin/mlflow")]);
+  const [m, ml, k] = await Promise.all([api("/api/admin/model"), api("/api/admin/mlflow"), api("/api/admin/model-checks")]);
   const names = { roc_auc: "ROC-AUC", recall: "Recall", precision: "Precision", f1_score: "F1", accuracy: "Accuracy" }, board = {};
   let metric = "roc_auc";
   const kpi = (t, v, n, c = "") => h("div", { class: "card kpi " + c }, h("span", {}, t), h("strong", {}, v), h("span", {}, n));
   return h("div", {}, h("h1", {}, `${m.algorithm} is in use`), h("p", { class: "lead", style: "margin-top:6px" }, `Tested on ${n0(m.test_rows)} customers it had never seen.`),
     h("div", { class: "cards kpis", style: "margin-top:20px" }, kpi("ROC-AUC", pct1(m.metrics.roc_auc), "How well it ranks customers", "dark"), kpi("Recall", pct1(m.metrics.recall), "Leavers it caught"), kpi("Precision", pct1(m.metrics.precision), "Flagged customers who left"), kpi("Accuracy", pct1(m.metrics.accuracy), "All correct answers")),
-    h("div", { class: "cards" }, chartCard("Algorithms compared", "5-fold cross-validation on the training customers.", 270, () => ({ type: "bar", data: { labels: m.leaderboard.map(r => r.algorithm), datasets: [{ label: names[metric], data: m.leaderboard.map(r => r[metric]), backgroundColor: m.leaderboard.map(r => r.algorithm === m.algorithm ? "#7a1f35" : "#c9aab3"), borderRadius: 4, maxBarThickness: 30 }] }, options: { indexAxis: "y", plugins: { legend: { display: false }, tooltip: { callbacks: { label: x => ` ${names[metric]}: ${x.parsed.x.toFixed(3)}` } } }, scales: { x: { min: 0, max: 1 }, y: { grid: { display: false } } } } }),
+    h("div", { class: "cards" }, chartCard("Algorithms compared", "5-fold cross-validation on the training customers.", 270, () => ({ type: "bar", data: { labels: m.leaderboard.map(r => r.algorithm), datasets: [{ label: names[metric], data: m.leaderboard.map(r => r[metric]), backgroundColor: m.leaderboard.map(r => r.algorithm === m.algorithm ? C.main : C.mute), borderRadius: 4, maxBarThickness: 30 }] }, options: { indexAxis: "y", plugins: { legend: { display: false }, tooltip: { callbacks: { label: x => ` ${names[metric]}: ${x.parsed.x.toFixed(3)}` } } }, scales: { x: { min: 0, max: 1 }, y: { grid: { display: false } } } } }),
       { ref: board, size: "w6", format: v => v.toFixed(3), controls: field("Show", select("metric", Object.entries(names), metric, e => { metric = e.target.value; board.chart.data.datasets[0].label = names[metric]; setData(board, [m.leaderboard.map(r => r[metric])]); })) }),
-      chartCard("What affects the risk most", "Share of influence, from SHAP values.", 300, () => ({ type: "bar", data: { labels: m.importance.map(i => i.feature), datasets: [{ label: "Share of influence", data: m.importance.map(i => i.relative_influence), backgroundColor: "#8f2440", borderRadius: 4, maxBarThickness: 24 }] }, options: { indexAxis: "y", plugins: { legend: { display: false }, tooltip: { callbacks: { label: x => ` ${x.parsed.x}%` } } }, scales: { x: { ticks: { callback: v => v + "%" } }, y: { grid: { display: false } } } } }), { size: "w6", format: v => v + "%" })),
+      chartCard("What affects the risk most", "Share of influence, from SHAP values.", 300, () => ({ type: "bar", data: { labels: m.importance.map(i => i.feature), datasets: [{ label: "Share of influence", data: m.importance.map(i => i.relative_influence), backgroundColor: C.c1, borderRadius: 4, maxBarThickness: 24 }] }, options: { indexAxis: "y", plugins: { legend: { display: false }, tooltip: { callbacks: { label: x => ` ${x.parsed.x}%` } } }, scales: { x: { ticks: { callback: v => v + "%" } }, y: { grid: { display: false } } } } }), { size: "w6", format: v => v + "%" })),
     h("div", { class: "cards" }, chartCard("Do the risk levels hold up?", "Share of test customers at each level who really left.", 240, () => ({ type: "bar", data: { labels: Object.values(LEVEL), datasets: [{ label: "Really left", data: Object.keys(LEVEL).map(k => +((m.levels[k].left_rate || 0) * 100).toFixed(1)), backgroundColor: Object.values(RISK), ...barLook, maxBarThickness: 70 }] }, options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: x => ` ${x.parsed.y}% of ${n0(m.levels[Object.keys(LEVEL)[x.dataIndex]].customers)} customers left` } } }, scales: { x: { grid: { display: false } }, y: { min: 0, max: 100, ticks: { callback: v => v + "%" } } } } }), { size: "w5", format: v => v + "%" }),
       h("div", { class: "card w7" }, h("h2", { style: "margin-bottom:8px" }, "All scores"), table(["Algorithm", "ROC-AUC", "Recall", "Precision", "F1"], m.leaderboard.map(r => [h("span", {}, r.algorithm, r.algorithm === m.algorithm && h("strong", {}, " (in use)")), d3(r.roc_auc), d3(r.recall), d3(r.precision), d3(r.f1_score)])), h("p", { class: "muted small", style: "margin-top:12px" }, "The risk cut-off for each one is set to catch at least 75% of leavers, so their recall is the same.")),
+      cutoffCard(k), fairCard(k),
       h("div", { class: "card w12" }, h("h2", { style: "margin-bottom:8px" }, "MLflow runs"), ml.runs.length ? table(["Run", "Name", "Date", "ROC-AUC", "Recall"], ml.runs.map(r => [h("code", {}, r.id), r.name, when(r.started), d3(r.roc_auc), d3(r.recall)])) : h("p", {}, "No runs recorded yet. They appear after training."))));
 }
 async function monitoringPage() {
@@ -263,6 +291,121 @@ async function monitoringPage() {
   return h("div", {}, h("h1", {}, !d.enough_customers ? "Too few customers to compare" : d.drift_detected ? "This list looks different from the training customers" : "This list looks like the training customers"),
     h("p", { class: d.drift_detected ? "warn" : "lead", style: "margin-top:8px" }, !d.enough_customers ? `At least 100 customers are needed. ${d.filename} has ${n0(d.customers)}.` : d.drift_detected ? "Results may be less accurate. Train the system on your own customers in Settings." : `${d.filename}, checked ${when(d.checked_at)}.`), cards,
     h("div", { class: "cards" }, chartCard("Data drift", "Population Stability Index. Past the line at 0.25 counts as different.", 300, () => ({ type: "bar", data: { labels: d.features.map(f => f.feature), datasets: [{ label: "PSI", data: d.features.map(f => f.psi), backgroundColor: d.features.map(f => f.drifted ? RISK.HIGH : RISK.LOW), borderRadius: 4, maxBarThickness: 24, minBarLength: 3 }] }, options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: { min: 0, max: Math.ceil(max * 10) / 10 }, y: { grid: { display: false } } } },
-      plugins: [{ id: "limit", afterDatasetsDraw(c) { const x = c.scales.x.getPixelForValue(.25), a = c.chartArea; c.ctx.save(); c.ctx.strokeStyle = "#2a1d24"; c.ctx.setLineDash([5, 4]); c.ctx.beginPath(); c.ctx.moveTo(x, a.top); c.ctx.lineTo(x, a.bottom); c.ctx.stroke(); c.ctx.restore(); } }] }), { size: "w12", format: v => v.toFixed(3) }),
+      plugins: [{ id: "limit", afterDatasetsDraw(c) { const x = c.scales.x.getPixelForValue(.25), a = c.chartArea; c.ctx.save(); c.ctx.strokeStyle = C.ink; c.ctx.setLineDash([5, 4]); c.ctx.beginPath(); c.ctx.moveTo(x, a.top); c.ctx.lineTo(x, a.bottom); c.ctx.stroke(); c.ctx.restore(); } }] }), { size: "w12", format: v => v.toFixed(3) }),
       h("div", { class: "card w12" }, h("h2", { style: "margin-bottom:8px" }, "Details"), table(["Detail", "Training customers", "This list", "PSI", "KS p-value", "Result"], d.features.map(f => [f.feature, f.before, f.now, d3(f.psi), f.p_value == null ? "Not used" : f.p_value < 0.001 ? "< 0.001" : d3(f.p_value), f.drifted ? h("strong", { style: "color:var(--high)" }, "Different") : "Similar"])))));
+}
+
+/* What happens to the results if the risk cut-off moves. */
+function cutoffCard(k) {
+  const ref = {}, at = c => k.cutoffs.find(r => r.cut === c), out = h("div", { class: "minis" }), note = h("p", { class: "muted small", style: "margin-top:12px" });
+  let cut = k.in_use;
+  const draw = () => {
+    const r = at(cut);
+    out.replaceChildren(...[["Customers to call", n0(r.flagged)], ["Leavers caught", `${n0(r.caught)} of ${n0(k.left)}`], ["Leavers missed", n0(r.missed)], ["Called, but would have stayed", n0(r.false_alarms)]].map(([a, b]) => h("div", {}, h("span", {}, a), h("strong", {}, b))));
+    note.textContent = cut === k.in_use ? "This is the cut-off in use." : `The cut-off in use is ${k.in_use}%. Moving this slider only explores, it changes nothing.`;
+    ref.chart?.update("none");
+  };
+  const card = chartCard("What if the cut-off moved?", `A lower cut-off catches more leavers but means more calls. Tested on ${n0(k.customers)} customers.`, 250, () => ({ type: "line", data: { labels: k.cutoffs.map(r => r.cut + "%"), datasets: [["Leavers caught (recall)", "recall", C.c1], ["Flagged who left (precision)", "precision", C.c3]].map(([label, f, color]) => ({ label, data: k.cutoffs.map(r => r[f] == null ? null : +(r[f] * 100).toFixed(1)), borderColor: color, backgroundColor: color, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 5 })) },
+    options: { ...bySide, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { title: x => "Cut-off " + x[0].label, label: x => ` ${x.dataset.label}: ${x.parsed.y}%` } } }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 9, maxRotation: 0 } }, y: { min: 0, max: 100, ticks: { callback: v => v + "%" } } } },
+    plugins: [{ id: "cut", afterDatasetsDraw(c) { const x = c.scales.x.getPixelForValue(cut - k.cutoffs[0].cut), a = c.chartArea; c.ctx.save(); c.ctx.strokeStyle = C.ink; c.ctx.lineWidth = 1.5; c.ctx.setLineDash([5, 4]); c.ctx.beginPath(); c.ctx.moveTo(x, a.top); c.ctx.lineTo(x, a.bottom); c.ctx.stroke(); c.ctx.restore(); } }] }),
+    { ref, size: "w6", format: v => v + "%", below: h("div", { style: "margin-top:16px" }, slider("Risk cut-off", "cut", 5, 90, 1, cut, v => { cut = v; return v + "%"; }, draw), h("div", { style: "margin-top:12px" }, out), note) });
+  draw();
+  return card;
+}
+/* Does the model treat groups of people alike? */
+function fairCard(k) {
+  const ref = {}, sets = { caught: "Leavers caught", false_alarms: "Stayers flagged by mistake", left: "Really left" };
+  let f = "caught";
+  const values = () => k.groups.map(g => +(g[f] * 100).toFixed(1)), gap = (a, b, key) => Math.abs(k.groups[a][key] - k.groups[b][key]);
+  const pairs = [[0, 1, "women and men"], [2, 3, "customers under and over 65"], [4, 5, "customers with and without a partner"]];
+  const worst = pairs.map(([a, b, t]) => [gap(a, b, "false_alarms"), a, b, t]).sort((x, y) => y[0] - x[0])[0], [, a, b, t] = worst;
+  return chartCard("Is it fair to everyone?", "The model never sees gender, age or family. This checks whether results still differ.", 250, () => ({ type: "bar", data: { labels: k.groups.map(g => g.name), datasets: [{ label: sets[f], data: values(), backgroundColor: k.groups.map((_, i) => [C.c1, C.c2, C.c3][Math.floor(i / 2)]), ...barLook }] }, options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: x => ` ${sets[f]}: ${x.parsed.y}%`, afterLabel: x => ` ${n0(k.groups[x.dataIndex].customers)} customers tested` } } }, scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: false, callback: i => k.groups[i].name.split(/ (?=\S+$)/) } }, y: { min: 0, max: 100, ticks: { callback: v => v + "%" } } } } }),
+    { ref, size: "w6", format: v => v + "%", controls: field("Show", select("fair", Object.entries(sets), f, e => { f = e.target.value; ref.chart.data.datasets[0].label = sets[f]; setData(ref, [values()]); })),
+      below: h("p", { style: "margin-top:14px" }, worst[0] >= .1 ? `The biggest gap is between ${t}: ${pct(k.groups[a].false_alarms)} and ${pct(k.groups[b].false_alarms)} of those who stayed were flagged by mistake. A mistake here means an extra call or offer, not a refusal, but it is worth watching.` : "Mistakes are spread evenly, with less than 10 points between any two groups.") });
+}
+
+/* ---------- Campaign planner ---------- */
+async function plannerPage() {
+  const d = await api("/api/dashboard");
+  if (!d.has_data) return h("div", { class: "stack" }, h("h1", {}, "No customers yet"), h("p", { class: "lead" }, "Upload your customer list and the planner will choose who to call."), h("button", { class: "btn main", onclick: openUpload }, "Upload customers"));
+  const rate = me.units_per_usd || 1, curve = {}, head = h("h1"), cards = h("div", { class: "cards kpis" }), list = h("div"), offers = h("div", { class: "stack", style: "--gap:10px" }), go1 = h("button", { class: "btn main" }), said = h("p", { class: "muted" });
+  let turn = 0, timer, p = null, body = {};
+  const later = () => { clearTimeout(timer); timer = setTimeout(run, 120); }, most = Math.max(10, d.at_risk);
+  const maxBudget = Math.max(1000 * rate, Math.ceil(d.at_risk_yearly * .05 / (500 * rate)) * 500 * rate);
+  const form = h("form", { class: "stack", style: "--gap:20px", onsubmit: e => e.preventDefault() },
+    slider("Calls your team can make", "calls", 1, most, 1, Math.min(100, most), n0, later),
+    slider("Budget for offers, a year", "budget", 0, maxBudget, maxBudget / 100, maxBudget / 4, v => money(v), later),
+    slider("Customers who say yes", "accept", 1, 100, 1, 30, v => v + "%", later),
+    slider("Cost of one call", "call_cost", 0, 30 * rate, rate, 2 * rate, v => money(v), later),
+    h("p", { class: "muted small" }, "How many say yes is your own guess to start with. Your Results page shows the real figure later."));
+  async function run() {
+    const mine = ++turn, f = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, +v]));
+    body = { calls: f.calls, budget: f.budget, acceptance_rate: f.accept / 100, call_cost: f.call_cost };
+    let r; try { r = await api("/api/plan", { method: "POST", body }); } catch (e) { toast(e.message); return; }
+    if (mine !== turn) return;
+    p = r;
+    head.textContent = r.calls ? `Call these ${n0(r.calls)} customers` : r.candidates ? "No call pays for itself with these settings" : "Everyone worth calling already has an offer";
+    const i = r.curves.calls.findIndex(c => c >= r.calls), base = r.curves.random[i] || 0;
+    cards.replaceChildren(...[["Expected value a year", money(r.expected_value), "After offers and calls are paid for", "dark"], ["Expected to say yes", n0(r.expected_yes), `Out of ${plural(r.calls, "call")}`], ["Offers would cost", money(r.offer_spend), `Of your ${money(body.budget)} budget`], ["Calls would cost", money(r.call_spend), `${n0(r.candidates)} customers could be called`]].map(([a, b, c, k]) => h("div", { class: "card kpi " + (k || "") }, h("span", {}, a), h("strong", {}, b), h("span", {}, c))));
+    if (curve.chart) { curve.chart.data.datasets.slice(0, 3).forEach((s, j) => s.data = r.curves.calls.map((c, n) => ({ x: c, y: r.curves[["planner", "biggest_bills", "random"][j]][n] }))); curve.chart.data.datasets[3].data = r.calls ? [{ x: r.calls, y: r.expected_value }] : []; curve.chart.update(); }
+    said.textContent = !r.calls ? "" : r.calls < body.calls && r.offer_spend > body.budget * .97 ? "Your budget runs out before your calls do." : r.calls < body.calls ? "Calling more people would cost more than it brings in." : base > 0 && r.expected_value > base ? `That is ${(r.expected_value / base).toFixed(1)} times what the same number of random calls would bring.` : "";
+    offers.replaceChildren(...r.offers.map(o => h("div", { class: "row between", style: "flex-wrap:nowrap" }, h("span", {}, o.name), h("strong", {}, n0(o.customers)))));
+    go1.hidden = !r.calls; go1.textContent = `Approve all ${n0(r.calls)} offers`; delete go1.dataset.sure;
+    list.replaceChildren(r.first.length ? table(["Customer", "Risk", "Monthly bill", "Offer"], r.first.map(c => [h("button", { class: "cid", onclick: () => openCustomer(c, run) }, who(c)), risk(c.level, c.prob), money(c.monthly, true), c.offers[0].title])) : h("p", { class: "muted" }, "Try more calls or a bigger budget."));
+  }
+  go1.addEventListener("click", async () => {
+    if (!go1.dataset.sure) { go1.dataset.sure = 1; go1.textContent = `Yes, approve ${n0(p.calls)} offers`; return; }
+    try { const r = await working(go1, "Approving", () => api("/api/plan/approve", { method: "POST", body })); toast(`${plural(r.approved, "offer")} approved and ready to call`); refreshWaiting(); go("/customers?level=all&show=to_call"); } catch (e) { toast(e.message); }
+  });
+  waitingMounts.push(run);
+  const line = (label, color, dash) => ({ label, data: [], showLine: true, borderColor: color, backgroundColor: color, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 4, borderDash: dash || [] });
+  return h("div", {}, head, h("p", { class: "lead", style: "margin:6px 0 20px" }, "Tell the planner what your team can do. It finds the customers and offers that bring back the most."), cards,
+    h("div", { class: "cards" }, h("div", { class: "card w4" }, h("h2", { style: "margin-bottom:16px" }, "Your limits"), form),
+      chartCard("Why this list and not another?", "Expected value by number of calls, before the budget limit.", 330, () => ({ type: "scatter", data: { datasets: [line("Planner", C.c1), line("Biggest bills first", C.c2), line("Random", C.c3, [6, 4]), { label: "Your plan", data: [], backgroundColor: C.ink, pointRadius: 8, pointHoverRadius: 10 }] }, options: { interaction: { mode: "nearest", axis: "x", intersect: false }, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: x => ` ${x.dataset.label}: ${money(x.parsed.y)} from ${n0(x.parsed.x)} calls` } } }, scales: { x: { beginAtZero: true, title: { display: true, text: "Calls made" }, grid: { display: false } }, y: { ticks: { callback: short } } } } }), { ref: curve, size: "w8", below: said, noTable: true })),
+    h("div", { class: "cards" }, h("div", { class: "card w8" }, h("div", { class: "card-head" }, h("h2", {}, "First on the list")), list), h("div", { class: "card w4 stack" }, h("h2", {}, "Offers in this plan"), offers, go1, h("p", { class: "muted small" }, "This adds them to your call list. It does not contact anyone."))));
+}
+
+/* ---------- Call script ---------- */
+function callScript(c) {
+  const o = c.approved || c.offers[0], off = +(o.title.match(/([\d.]+)% off/) || [])[1] || 0, price = money(c.monthly * (1 - off / 100), true), name = c.name ? " " + c.name.split(" ")[0] : "";
+  const deal = [];
+  const term = o.title.match(/^(\d)-year contract/);
+  if (term) deal.push(`If you choose a ${term[1]}-year contract, your bill goes from ${money(c.monthly, true)} to ${price} a month`);
+  if (/tech support/i.test(o.title)) deal.push(term ? "we'll add tech support at no extra charge" : "We'd like to add tech support to your plan, free for a year");
+  if (/online security/i.test(o.title)) deal.push("We'd like to add online security to your plan, free for a year");
+  const thanks = c.tenure >= 12 ? `Thank you for being with us for ${c.tenure < 24 ? "over a year" : Math.floor(c.tenure / 12) + " years"}.` : "Thank you for choosing us.";
+  const offer = deal.length ? deal.join(", and ") + "." : "";
+  const texts = {
+    call: [`Hello${name}, this is [your name] from [company]. ${thanks}`, "I'm calling to check that everything is working well for you. Is there anything you'd like us to fix?", "(Listen first. Solve any problem before you mention an offer.)", offer && `I also have something for you. ${offer}`, offer && "Would you like me to set that up now?"].filter(Boolean).join("\n\n"),
+    message: [`Hello${name}, this is [company]. ${thanks}`, offer || "Is everything working well for you?", offer ? "Reply YES and we'll call you to set it up." : "Reply to this message if there is anything we can fix."].join(" ") };
+  let kind = "call";
+  const box = h("div", { class: "script" }, texts.call);
+  return h("div", { class: "stack", style: "--gap:10px" }, h("div", { class: "row between" }, h("h3", {}, "What to say"), segments([["call", "Call"], ["message", "Message"]], "call", k => { kind = k; box.textContent = texts[k]; })), box,
+    h("button", { class: "btn slim", onclick: () => (navigator.clipboard ? navigator.clipboard.writeText(texts[kind]) : Promise.reject()).then(() => toast("Copied"), () => toast("Select the text and copy it")) }, "Copy this text"));
+}
+
+/* ---------- Printable report ---------- */
+async function printReport() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  if (dark) { setTheme("light"); await render(); await new Promise(f => setTimeout(f, 300)); }
+  print();
+  if (dark) { setTheme("dark"); render(); }
+}
+async function reportPage() {
+  const [d, r] = await Promise.all([api("/api/dashboard"), api("/api/results")]);
+  if (!d.has_data) return h("div", { class: "stack" }, h("h1", {}, "Nothing to report yet"), h("button", { class: "btn main", onclick: openUpload }, "Upload customers"));
+  const G = d.groups, m2m = G.contract[0], top = d.reasons[0];
+  const quiet = { animation: false, plugins: { legend: { display: false } } };
+  const bar1 = (labels, data, colors, fmt) => () => ({ type: "bar", data: { labels, datasets: [{ data, backgroundColor: colors, borderRadius: 4, maxBarThickness: 36 }] }, options: { ...quiet, scales: { x: { grid: { display: false }, ticks: { maxRotation: 0 } }, y: { beginAtZero: true, ticks: { callback: fmt, maxTicksLimit: 5 } } } } });
+  const box = (t, ...k) => h("div", { class: "card w6" }, h("h2", { style: "margin-bottom:10px" }, t), ...k);
+  return h("div", { class: "report" }, h("div", { class: "row between" }, h("h1", {}, "Customer retention report"), h("button", { class: "btn main noprint", onclick: printReport }, "Print or save as PDF")),
+    h("p", { class: "muted", style: "margin-top:4px" }, `${when(new Date())}. ${d.filename}, ${plural(d.customers, "customer")}.`),
+    h("p", { class: "lead", style: "margin:18px 0;color:var(--ink);max-width:75ch" }, `${n0(d.at_risk)} customers (${pct(d.at_risk / Math.max(1, d.customers))}) may leave. They pay ${money(d.at_risk_yearly)} a year, and about ${money(d.expected_loss)} of that is likely to be lost if nothing is done.`, d.at_risk ? ` ${pct(m2m.at_risk / d.at_risk)} of them have no fixed contract.` : "", top ? ` The most common reason is ${top.name.toLowerCase()}.` : ""),
+    h("div", { class: "cards" },
+      box("Customers by risk", plot(210, "Customers by risk", bar1(Object.values(LEVEL), G.level.map(g => g.customers), Object.values(RISK), n0))),
+      box("Chance of leaving by months as a customer", plot(210, "Average risk by tenure", bar1(G.tenure_group.map(g => g.name), G.tenure_group.map(g => g.average_risk == null ? null : g.average_risk * 100), C.c1, v => v + "%"))),
+      h("div", { class: "card w12" }, h("h2", { style: "margin-bottom:8px" }, "Call these customers first"), table(["Customer", "Chance of leaving", "Monthly bill", "Main reason", "Offer"], d.top.map(c => [who(c), pct(c.prob), money(c.monthly, true), c.reasons.up[0]?.text || "None", (c.approved || c.offers[0]).title]))),
+      box("Why customers may leave", table(["Reason", "Customers"], d.reasons.slice(0, 5).map(x => [x.name, n0(x.customers)]))),
+      box("Offers so far", table(["Status", "Offers"], Object.keys(STATUS).map(k => [STATUS[k], n0(r.counts[k].offers)])), r.known > 0 && h("p", { style: "margin-top:10px" }, `${n0(r.counts.stayed.offers)} of ${n0(r.known)} stayed.`))),
+    h("p", { class: "muted small", style: "margin-top:16px" }, "Risk is an estimate from a model trained on past customers. It is a guide for who to call, not a certainty."));
 }

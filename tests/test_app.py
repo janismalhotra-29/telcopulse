@@ -17,7 +17,7 @@ def send(c, text, name="list.csv", url="/api/upload", **data):
 
 # ---------- Sign-in ----------
 @pytest.mark.parametrize("path", ["/api/overview", "/api/customers", "/api/customers/export", "/api/offers", "/api/offers/export",
-                                  "/api/results", "/api/dashboard", "/api/past-customers", "/api/admin/model", "/api/admin/team", "/api/admin/settings", "/api/sample-file"])
+                                  "/api/results", "/api/dashboard", "/api/past-customers", "/api/customer?id=1", "/api/admin/model-checks", "/api/admin/model", "/api/admin/team", "/api/admin/settings", "/api/sample-file"])
 def test_nothing_is_visible_without_signing_in(visitor, path):
     assert visitor.get(path).status_code == 401
 
@@ -221,6 +221,39 @@ def test_past_customer_graphs_come_from_the_dataset(admin):
         assert curve[0] == 100 and all(a >= b for a, b in zip(curve, curve[1:]))
 
 
+def test_trend_uses_only_your_own_lists(loaded):
+    assert len(loaded.get("/api/dashboard").json()["history"]) == 1
+    row = "tenure,MonthlyCharges,Contract,InternetService\n1,99,monthly,fiber\n"
+    send(loaded, row, "January.csv")
+    send(loaded, row + "70,20,2 years,no\n", "February.csv")
+    h = loaded.get("/api/dashboard").json()["history"]
+    assert [(x["filename"], x["customers"], x["at_risk"]) for x in h] == [("January.csv", 1, 1), ("February.csv", 2, 1)]
+
+
+def test_plan_respects_the_limits_and_can_be_approved(loaded):
+    body = {"calls": 40, "budget": 800, "acceptance_rate": 0.3, "call_cost": 2}
+    p = loaded.post("/api/plan", json=body).json()
+    assert 0 < p["calls"] <= 40 and p["offer_spend"] <= 800 and p["expected_value"] > 0
+    assert sum(o["customers"] for o in p["offers"]) == p["calls"]
+    assert loaded.post("/api/plan/approve", json=body).json() == {"approved": p["calls"], "skipped": 0}
+    after = loaded.post("/api/plan", json=body).json()
+    assert after["candidates"] == p["candidates"] - p["calls"]
+
+
+def test_plan_stops_when_calls_cost_too_much(loaded):
+    p = loaded.post("/api/plan", json={"calls": 500, "budget": 1e9, "call_cost": 100000}).json()
+    assert p["calls"] == 0 and p["first"] == []
+    assert loaded.post("/api/plan", json={"calls": 5, "budget": 0}).json()["calls"] == 0
+
+
+def test_model_checks_agree_with_the_reported_results(loaded):
+    k, m = loaded.get("/api/admin/model-checks").json(), loaded.get("/api/admin/model").json()
+    assert k["customers"] == 1409 and all(r["caught"] + r["missed"] == k["left"] for r in k["cutoffs"])
+    used = next(r for r in k["cutoffs"] if r["cut"] == k["in_use"])
+    assert abs(used["recall"] - m["metrics"]["recall"]) < 0.02
+    assert k["groups"][0]["customers"] + k["groups"][1]["customers"] == 1409
+
+
 def test_testing_mode_opens_with_sample_customers(monkeypatch):
     monkeypatch.setenv("TELCOPULSE_LOGIN", "off")
     with TestClient(app, client=("127.0.0.1", 5000)) as c:
@@ -246,7 +279,7 @@ def test_admin_page_shows_measured_numbers(loaded):
 
 def test_pages_and_health(visitor):
     assert visitor.get("/health").json()["status"] == "ok"
-    for path in ("/", "/customers", "/check", "/analytics", "/results", "/model", "/monitoring", "/admin"):
+    for path in ("/", "/customers", "/planner", "/check", "/analytics", "/results", "/report", "/model", "/monitoring", "/admin"):
         r = visitor.get(path)
         assert r.status_code == 200 and "Content-Security-Policy" in r.headers
     assert "https://" not in visitor.get("/").text + visitor.get("/static/app.css").text

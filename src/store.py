@@ -17,12 +17,17 @@ CREATE TABLE IF NOT EXISTS batches(id INTEGER PRIMARY KEY, filename TEXT, create
 CREATE TABLE IF NOT EXISTS customers(batch_id INTEGER NOT NULL REFERENCES batches(id) ON DELETE CASCADE, customer_id TEXT NOT NULL,
   name TEXT, phone TEXT, tenure INTEGER, monthly REAL, details TEXT, prob REAL, level TEXT, yearly REAL, expected_loss REAL,
   reasons TEXT, offers TEXT, PRIMARY KEY(batch_id, customer_id));
+CREATE TABLE IF NOT EXISTS batch_stats(batch_id INTEGER PRIMARY KEY REFERENCES batches(id) ON DELETE CASCADE, customers INTEGER,
+  at_risk INTEGER, high INTEGER, yearly REAL, expected_loss REAL, average_risk REAL);
 CREATE INDEX IF NOT EXISTS customers_rank ON customers(batch_id, level, expected_loss DESC);
 CREATE TABLE IF NOT EXISTS offers(id INTEGER PRIMARY KEY, customer_id TEXT NOT NULL, name TEXT, phone TEXT, title TEXT, detail TEXT,
   risk_before REAL, risk_after REAL, yearly REAL, yearly_cost REAL, status TEXT NOT NULL, created_by TEXT, created_at TEXT, updated_at TEXT);
 CREATE INDEX IF NOT EXISTS offers_customer ON offers(customer_id);
 CREATE UNIQUE INDEX IF NOT EXISTS offers_open ON offers(customer_id) WHERE status IN ('to_call','called');
 """
+# One row of totals per uploaded list. The totals stay after the customer details of older lists are removed.
+STATS = """INSERT OR IGNORE INTO batch_stats SELECT batch_id, COUNT(*), SUM(level<>'LOW'), SUM(level='HIGH'), SUM(yearly),
+  SUM(CASE WHEN level<>'LOW' THEN expected_loss ELSE 0 END), AVG(prob) FROM customers GROUP BY batch_id"""
 STATUSES = ("to_call", "called", "stayed", "left")
 
 
@@ -46,6 +51,7 @@ def init():
     os.makedirs(os.path.dirname(os.path.abspath(config.DB_PATH)), exist_ok=True)
     with db() as con:
         con.executescript(SCHEMA)
+        con.execute(STATS)
 
 
 DEFAULT_SETTINGS = {"currency": "$", "units_per_usd": 1.0, "discount_1yr": 10.0, "discount_2yr": 15.0,
@@ -76,6 +82,7 @@ def save_batch(filename, user, rows_in_file, notes, drift, records):
                         [(bid, r["customer_id"], r["name"], r["phone"], r["tenure"], r["monthly"], json.dumps(r["details"]),
                           r["prob"], r["level"], r["yearly"], r["expected_loss"], json.dumps(r["reasons"]), json.dumps(r["offers"]))
                          for r in records])
+        con.execute(STATS)
         # Only the newest file is shown. Older customer details are removed, approved offers are kept.
         con.execute("DELETE FROM customers WHERE batch_id<>?", (bid,))
     return bid

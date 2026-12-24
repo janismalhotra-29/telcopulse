@@ -35,7 +35,7 @@ const pct = x => Math.round(x * 100) + "%";
 const money = (x, exact) => (x < 0 ? "-" : "") + me.currency + Math.abs(x).toLocaleString(undefined, exact ? { minimumFractionDigits: x % 1 ? 2 : 0, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 });
 const plural = (n, one, many) => `${n0(n)} ${n === 1 ? one : many || one + "s"}`;
 const when = s => new Date(s).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-const months = n => n < 24 ? plural(n, "month") : `${Math.floor(n / 12)} years`;
+const months = n => n < 1 ? "under a month" : n < 24 ? plural(n, "month") : `${Math.floor(n / 12)} years`;
 const LEVEL = { HIGH: "High risk", MEDIUM: "Medium risk", LOW: "Low risk" };
 const STATUS = { to_call: "To call", called: "Called", stayed: "Stayed", left: "Left" };
 const bars = () => h("span", { class: "bars", "aria-hidden": "true" }, h("i"), h("i"), h("i"), h("i"));
@@ -64,8 +64,8 @@ const select = (name, options, value, onchange) => {
 
 /* ---------- Navigation ---------- */
 const PAGES = {
-  "/": ["Dashboard", dashboardPage], "/customers": ["Customers to call", customersPage], "/check": ["Churn prediction", predictionPage],
-  "/analytics": ["Analytics and savings", analyticsPage], "/results": ["Results", resultsPage],
+  "/": ["Dashboard", dashboardPage], "/customers": ["Customers to call", customersPage], "/planner": ["Campaign planner", plannerPage], "/check": ["Churn prediction", predictionPage],
+  "/analytics": ["Analytics and savings", analyticsPage], "/results": ["Results", resultsPage], "/report": ["Report", reportPage],
   "/model": ["Model performance", modelPage], "/monitoring": ["Monitoring", monitoringPage], "/admin": ["Settings", adminPage] };
 function go(url) { history.pushState({}, "", url); render(); }
 document.addEventListener("click", e => {
@@ -82,12 +82,13 @@ function drawBar(waiting) {
   document.body.classList.remove("menu");
   bar.hidden = topBar.hidden = false;
   bar.replaceChildren(h("a", { class: "logo", href: "/" }, bars(), h("span", {}, "TelcoPulse", h("small", {}, "Customer retention"))),
-    h("nav", { "aria-label": "Main" }, ["/", "/customers", "/check", "/analytics", "/results"].map(link)),
+    h("nav", { "aria-label": "Main" }, ["/", "/customers", "/planner", "/check", "/analytics", "/results"].map(link)),
     me.role === "admin" && h("nav", { "aria-label": "System" }, h("p", {}, "System"), ["/model", "/monitoring", "/admin"].map(link)),
     champion && h("a", { class: "champion", href: "/model" }, h("strong", {}, "Model in use"), h("span", {}, champion.algorithm), h("span", {}, `ROC-AUC ${pct1(champion.metrics.roc_auc)}`)));
   topBar.replaceChildren(h("button", { class: "burger", "aria-label": "Open the menu", onclick: () => document.body.classList.toggle("menu") }, h("i"), h("i"), h("i")),
     h("strong", {}, (PAGES[here] || PAGES["/"])[0]),
-    h("div", { class: "who" }, h("button", { class: "btn main slim", onclick: openUpload }, "Upload customers"),
+    h("div", { class: "who" }, h("button", { class: "round", "aria-label": document.documentElement.dataset.theme === "dark" ? "Use light colours" : "Use dark colours", title: "Light or dark", onclick: () => { setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true); render(); } }, icon("theme")),
+      h("button", { class: "btn main slim", onclick: openUpload }, "Upload customers"),
       me.testing ? h("span", { class: "chip" }, "Testing mode") : [h("span", {}, me.username), h("button", { class: "link", onclick: signOut }, "Sign out")]));
 }
 function openUpload() {
@@ -231,6 +232,7 @@ const customerList = (rows, pick) => h("ul", { class: "list" }, rows.map(c => cu
 
 function openCustomer(c, changed) {
   let key = c.offers[0].key;
+  if (panel.open) panel.close();
   const draw = () => panel.replaceChildren(h("div", { class: "panel stack", style: "--gap:26px" },
     h("div", { class: "row between" }, h("h2", { id: "panel-title" }, who(c)), h("button", { class: "btn slim", onclick: () => panel.close() }, "Close")),
     h("div", { class: "stack", style: "--gap:8px" }, risk(c.level), h("p", {}, `${pct(c.prob)} chance of leaving. They pay ${money(c.yearly)} a year.`), c.phone && h("a", { class: "btn main", href: "tel:" + c.phone.replace(/[^\d+]/g, "") }, `Call ${c.phone}`)),
@@ -239,6 +241,7 @@ function openCustomer(c, changed) {
     c.approved ? h("div", { class: "stack", style: "--gap:10px" }, h("h3", {}, "Approved offer"), h("p", {}, h("strong", {}, c.approved.title)), h("p", { class: "muted" }, c.approved.detail), field("What happened?", statusSelect(c.approved, who(c), changed)))
       : h("div", { class: "stack", style: "--gap:12px" }, h("h3", {}, "Choose an offer"), offerOptions(c.offers, k => key = k, c.customer_id),
         h("button", { class: "btn main", onclick: async e => { const r = await approve([c.customer_id], key, e.target); if (r?.[c.customer_id]) { c.approved = r[c.customer_id]; changed?.(); draw(); } } }, "Approve offer")),
+    callScript(c),
     h("div", { class: "stack", style: "--gap:10px" }, h("h3", {}, "Their plan"), h("dl", { class: "facts" }, [["Customer ID", c.customer_id], ["Customer for", months(c.tenure)], ["Monthly bill", money(c.monthly, true)], ["Contract", c.details.Contract], ["Internet", c.details.InternetService], ["Tech support", c.details.TechSupport], ["Online security", c.details.OnlineSecurity], ["Pays by", c.details.PaymentMethod]].map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])))));
   draw(); panel.showModal(); panel.scrollTop = 0;
 }
@@ -304,8 +307,8 @@ async function resultsPage() {
   const headline = r.known ? `${n0(c.stayed.offers)} of ${plural(r.known, "customer")} stayed` : `${plural(r.total, "offer")} approved, no outcomes yet`;
   return h("div", {}, h("div", { class: "row between" }, h("h1", {}, headline), h("a", { class: "btn", href: "/api/offers/export", download: true }, "Download offers")),
     h("p", { class: "lead", style: "margin-top:12px" }, r.known ? `They pay ${money(c.stayed.yearly)} a year. Their offers cost up to ${money(c.stayed.cost)} a year. Some may have stayed without an offer.` : "After each call, mark whether the customer stayed or left."),
-    h("div", { class: "cards two", style: "margin-top:24px" }, chartCard("Where the offers stand", null, 210, () => ({ type: "bar", data: { labels: Object.values(STATUS), datasets: [{ label: "Offers", data: Object.keys(STATUS).map(k => c[k].offers), backgroundColor: ["#c07f1e", "#1779ad", RISK.LOW, RISK.HIGH], borderRadius: 4, maxBarThickness: 34 }] }, options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } } })),
-      chartCard("Yearly bills by outcome", null, 210, () => ({ type: "doughnut", data: { labels: ["Waiting", "Stayed", "Left"], datasets: [{ data: [c.to_call.yearly + c.called.yearly, c.stayed.yearly, c.left.yearly], backgroundColor: ["#c07f1e", RISK.LOW, RISK.HIGH], borderWidth: 2 }] }, options: { cutout: "66%", plugins: { legend: { position: "right" }, tooltip: { callbacks: { label: x => ` ${x.label}: ${money(x.parsed)}` } } } } }))),
+    h("div", { class: "cards two", style: "margin-top:24px" }, chartCard("Where the offers stand", null, 210, () => ({ type: "bar", data: { labels: Object.values(STATUS), datasets: [{ label: "Offers", data: Object.keys(STATUS).map(k => c[k].offers), backgroundColor: [C.c2, C.c3, RISK.LOW, RISK.HIGH], borderRadius: 4, maxBarThickness: 34 }] }, options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } } })),
+      chartCard("Yearly bills by outcome", null, 210, () => ({ type: "doughnut", data: { labels: ["Waiting", "Stayed", "Left"], datasets: [{ data: [c.to_call.yearly + c.called.yearly, c.stayed.yearly, c.left.yearly], backgroundColor: [C.c2, RISK.LOW, RISK.HIGH], borderWidth: 2 }] }, options: { cutout: "66%", plugins: { legend: { position: "right" }, tooltip: { callbacks: { label: x => ` ${x.label}: ${money(x.parsed)}` } } } } }))),
     h("div", { class: "stats" }, Object.keys(STATUS).map(k => h("div", {}, h("span", { class: "muted" }, STATUS[k]), h("strong", { class: "num" }, n0(c[k].offers))))),
     h("section", { class: "stack sheet" }, h("h2", {}, "Offers"), h("ul", { class: "list" }, list.offers.map(o => h("li", {},
       h("div", {}, h("p", {}, h("strong", {}, o.name || o.customer_id)), o.phone && h("a", { href: "tel:" + o.phone.replace(/[^\d+]/g, "") }, o.phone), h("p", { class: "muted small" }, `Risk was ${pct(o.risk_before)}`)),

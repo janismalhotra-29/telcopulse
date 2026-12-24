@@ -43,6 +43,8 @@ def contributions(artifact, X):
 
 def _months(n):
     n = int(n)
+    if n < 1:
+        return "under a month"
     if n < 24:
         return f"{n} month{'' if n == 1 else 's'}"
     return f"{n // 12} years"

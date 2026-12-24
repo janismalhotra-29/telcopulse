@@ -82,7 +82,7 @@ def page():
     return FileResponse(os.path.join(config.BASE_DIR, "src", "templates", "index.html"), headers={"Cache-Control": "no-cache"})
 
 
-for _path in ("/", "/customers", "/check", "/analytics", "/results", "/model", "/monitoring", "/admin"):
+for _path in ("/", "/customers", "/planner", "/check", "/analytics", "/results", "/report", "/model", "/monitoring", "/admin"):
     app.add_api_route(_path, page, include_in_schema=False)
 
 
@@ -271,9 +271,28 @@ def dashboard(level: Literal["", "HIGH", "MEDIUM", "LOW"] = "", contract: str = 
         rows = {r["customer_id"]: r for r in con.execute(
             f"SELECT * FROM customers WHERE batch_id=? AND customer_id IN ({','.join('?' * len(ids))})", [b["id"], *ids])}
         found = offers_for(con, ids)
+        history = [dict(r) for r in con.execute(
+            "SELECT b.filename, b.created_at, s.* FROM batch_stats s JOIN batches b ON b.id=s.batch_id ORDER BY b.id DESC LIMIT 24")][::-1]
+        # The sample list says nothing about the company's own trend.
+        history = [x for x in history if x["filename"] != SAMPLE_NAME] or history[-1:]
         recent = [dict(r) for r in con.execute("SELECT * FROM offers ORDER BY updated_at DESC, id DESC LIMIT 5")]
     return {"has_data": True, "filename": b["filename"], "is_sample": b["filename"] == SAMPLE_NAME, "chosen": chosen, **d,
-            "top": [customer_view(rows[i], found) for i in ids], "recent_offers": recent, "results": results(_user)}
+            "top": [customer_view(rows[i], found) for i in ids], "recent_offers": recent, "history": history, "results": results(_user)}
+
+
+@app.get("/api/customer", include_in_schema=False)
+def one_customer(id: str = Query(max_length=200), _user=Depends(auth.staff)):
+    with db() as con:
+        b = store.latest_batch(con)
+        row = b and con.execute("SELECT * FROM customers WHERE batch_id=? AND customer_id=?", (b["id"], id)).fetchone()
+        if not row:
+            raise HTTPException(404, "This customer is not in the current list.")
+        return customer_view(row, offers_for(con, [id]))
+
+
+@app.get("/api/admin/model-checks", include_in_schema=False)
+def model_checks(_user=Depends(auth.admin)):
+    return insights.model_checks(service.model()["trained_at"])
 
 
 @app.get("/api/past-customers", include_in_schema=False)
@@ -370,29 +389,67 @@ class StatusChange(BaseModel):
 
 @app.post("/api/offers", include_in_schema=False)
 def approve(body: Approval, user=Depends(auth.staff)):
-    approved, skipped = 0, 0
     with db() as con:
-        b = store.latest_batch(con)
-        for cid in dict.fromkeys(body.customer_ids):
-            r = b and con.execute("SELECT * FROM customers WHERE batch_id=? AND customer_id=?", (b["id"], cid)).fetchone()
-            if not r:
-                skipped += 1
-                continue
-            options = json.loads(r["offers"])
-            offer = next((o for o in options if o["key"] == body.offer_key), None) if body.offer_key else options[0]
-            if offer is None:
-                raise HTTPException(422, "That offer does not apply to this customer.")
-            try:
-                t = store.now()
-                con.execute("INSERT INTO offers(customer_id,name,phone,title,detail,risk_before,risk_after,yearly,yearly_cost,status,created_by,created_at,updated_at) "
-                            "VALUES(?,?,?,?,?,?,?,?,?,'to_call',?,?,?)",
-                            (cid, r["name"], r["phone"], offer["title"], offer["detail"], r["prob"], offer["risk_after"], r["yearly"],
-                             offer["yearly_cost"], user["username"], t, t))
-                approved += 1
-            except sqlite3.IntegrityError:
-                skipped += 1
+        approved, skipped = approve_offers(con, body.customer_ids, body.offer_key, user["username"])
         found = offers_for(con, body.customer_ids)
     return {"approved": approved, "skipped": skipped, "offers": found}
+
+
+def approve_offers(con, ids, offer_key, username):
+    """Put customers on the call list. Anyone unknown, or with an open offer already, is skipped."""
+    approved, skipped, t = 0, 0, store.now()
+    b = store.latest_batch(con)
+    for cid in dict.fromkeys(ids):
+        r = b and con.execute("SELECT * FROM customers WHERE batch_id=? AND customer_id=?", (b["id"], cid)).fetchone()
+        if not r:
+            skipped += 1
+            continue
+        options = json.loads(r["offers"])
+        offer = next((o for o in options if o["key"] == offer_key), None) if offer_key else options[0]
+        if offer is None:
+            raise HTTPException(422, "That offer does not apply to this customer.")
+        try:
+            con.execute("INSERT INTO offers(customer_id,name,phone,title,detail,risk_before,risk_after,yearly,yearly_cost,status,created_by,created_at,updated_at) "
+                        "VALUES(?,?,?,?,?,?,?,?,?,'to_call',?,?,?)",
+                        (cid, r["name"], r["phone"], offer["title"], offer["detail"], r["prob"], offer["risk_after"], r["yearly"],
+                         offer["yearly_cost"], username, t, t))
+            approved += 1
+        except sqlite3.IntegrityError:
+            skipped += 1
+    return approved, skipped
+
+
+class Plan(BaseModel):
+    calls: int = Field(50, ge=1, le=100_000, description="Calls the team can make")
+    budget: float = Field(5000, ge=0, description="Yearly budget for offers")
+    acceptance_rate: float = Field(0.3, ge=0.01, le=1)
+    call_cost: float = Field(0, ge=0)
+
+
+def make_plan(con, body):
+    b = store.latest_batch(con)
+    if not b:
+        raise HTTPException(404, "Upload a customer list first.")
+    busy = {r[0] for r in con.execute("SELECT customer_id FROM offers")}
+    return b, insights.plan(b["id"], busy, body.calls, body.budget, body.acceptance_rate, body.call_cost)
+
+
+@app.post("/api/plan", include_in_schema=False)
+def plan(body: Plan, _user=Depends(auth.staff)):
+    with db() as con:
+        b, p = make_plan(con, body)
+        ids = p.pop("ids")[:10]
+        rows = {r["customer_id"]: r for r in con.execute(
+            f"SELECT * FROM customers WHERE batch_id=? AND customer_id IN ({','.join('?' * len(ids))})", [b["id"], *ids])}
+    return {**p, "first": [customer_view(rows[i], {}) for i in ids]}
+
+
+@app.post("/api/plan/approve", include_in_schema=False)
+def approve_plan(body: Plan, user=Depends(auth.staff)):
+    with db() as con:
+        _, p = make_plan(con, body)
+        approved, skipped = approve_offers(con, p["ids"], None, user["username"])
+    return {"approved": approved, "skipped": skipped}
 
 
 @app.patch("/api/offers/{offer_id}", include_in_schema=False)

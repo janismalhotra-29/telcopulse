@@ -13,7 +13,7 @@ pip install -r requirements.txt
 uvicorn src.app:app --port 8000
 ```
 
-Open http://localhost:8000, and choose **Try it with sample customers**.
+Open http://localhost:8000, and the dashboard opens with sample customers.
 
 **Testing mode is on by default:** there is no login on the computer that runs the app. Other computers still need an account. Before using real customer data, turn login on for everyone and start the app again:
 
@@ -26,11 +26,16 @@ uvicorn src.app:app --port 8000
 
 | Screen | What it is for |
 | :--- | :--- |
-| Home | Upload a list, see how many customers are at risk and what they pay |
+| Dashboard | Totals and graphs of the loaded customers. Click a graph or use the filters and everything updates |
 | Customers to call | A ranked list with the reasons, a suggested offer and an approve button |
-| Check one customer | A quick answer while someone is on the phone |
+| Churn prediction | Sliders, a risk gauge, the reasons as a graph, and a before-and-after offer simulator |
+| Analytics and savings | Savings simulator, how long customers stay, and what extra services change |
 | Results | Approved offers, and who stayed or left |
-| Admin | Accuracy, data check, training, savings estimate, offer costs, currency, team, API keys |
+| Model performance | Algorithm comparison, SHAP influence, risk level check, MLflow runs |
+| Monitoring | Data drift and service numbers |
+| Settings | Training, offer costs, currency, team, API keys |
+
+Every graph has a "Show the numbers" table. The dashboard has no month-by-month trend, because the dataset has no dates. It shows risk by time as a customer instead. In testing mode it opens with the sample customers.
 
 Approving an offer adds the customer to the call list. TelcoPulse does not send messages to customers. A CRM can read approved offers from `GET /api/offers`.
 
@@ -81,7 +86,7 @@ The first three are nearly tied. LightGBM is ahead by a very small margin.
 - Reasons come from SHAP values, turned into plain sentences.
 - Each offer is priced by asking the model for the risk after the change. This is a pattern in past customers, not proof that the offer causes them to stay.
 
-**Limits.** The data is one public sample with bills in US dollars. A company should train on its own customers (Admin, Training) before relying on the results.
+**Limits.** The data is one public sample with bills in US dollars. A company should train on its own customers (Settings, Training) before relying on the results.
 
 ## Commands
 
@@ -90,7 +95,7 @@ python -m src.train                       # train again and rebuild the sample f
 python -m src.benchmark                   # compare the algorithms only
 python -m src.drift --data list.csv       # compare a file with the training customers
 python -m src.retrain --data labelled.csv # train on new data, keep it only if better
-pytest tests/                             # 63 tests, using a temporary database
+pytest tests/                             # 70 tests, using a temporary database
 mlflow ui --backend-store-uri sqlite:///mlflow.db
 ```
 
@@ -98,7 +103,7 @@ MLflow records settings and results. The model itself is `churn_model.pkl`. It o
 
 ## For other systems
 
-Create a key in Admin, Connect a system. Then:
+Create a key in Settings, Connect a system. Then:
 
 ```bash
 curl -X POST http://localhost:8000/predict -H "X-API-Key: YOUR_KEY" -H "Content-Type: application/json" \
@@ -136,6 +141,7 @@ docker run -p 8000:8000 -v telcopulse-data:/app/store -e TELCOPULSE_LOGIN=on -e 
 | `src/explain.py` | SHAP reasons |
 | `src/prescriptive.py` | Offers and savings estimate |
 | `src/pipeline.py`, `train.py`, `benchmark.py`, `retrain.py` | Building the model |
+| `src/insights.py` | Numbers behind the dashboard graphs |
 | `src/drift.py` | Compares new customers with the training customers (PSI and KS test) |
 | `src/auth.py`, `src/store.py` | Sign-in and database |
 | `src/templates`, `src/static` | The interface |
@@ -151,4 +157,4 @@ docker run -p 8000:8000 -v telcopulse-data:/app/store -e TELCOPULSE_LOGIN=on -e 
 - **Program Coordinator:** Dr. Dilshad Ansari
 - **Head of Department:** Dr. Rama Kant
 
-The interface font is Atkinson Hyperlegible Next, under the SIL Open Font License (`src/static/atkinson-LICENSE.txt`).
+The font is Plus Jakarta Sans (SIL Open Font License) and the graphs use Chart.js (MIT). Both are included in `src/static`, so the app works without internet access.

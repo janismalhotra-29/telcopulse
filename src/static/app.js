@@ -14,7 +14,7 @@ function h(tag, props, ...kids) {
   el.append(...kids.flat(Infinity).filter(k => k != null && k !== false));
   return el;
 }
-const main = $("#main"), bar = $("#bar"), panel = $("#panel"), toastEl = $("#toast");
+const topBar = $("#top"), main = $("#main"), bar = $("#bar"), panel = $("#panel"), toastEl = $("#toast");
 let me = {}, visit = 0;
 
 async function api(path, { method = "GET", body, form } = {}) {
@@ -63,7 +63,10 @@ const select = (name, options, value, onchange) => {
 };
 
 /* ---------- Navigation ---------- */
-const PAGES = { "/": ["Home", home], "/customers": ["Customers to call", customersPage], "/check": ["Check one customer", checkPage], "/results": ["Results", resultsPage], "/admin": ["Admin", adminPage] };
+const PAGES = {
+  "/": ["Dashboard", dashboardPage], "/customers": ["Customers to call", customersPage], "/check": ["Churn prediction", predictionPage],
+  "/analytics": ["Analytics and savings", analyticsPage], "/results": ["Results", resultsPage],
+  "/model": ["Model performance", modelPage], "/monitoring": ["Monitoring", monitoringPage], "/admin": ["Settings", adminPage] };
 function go(url) { history.pushState({}, "", url); render(); }
 document.addEventListener("click", e => {
   const a = e.target.closest("a[href^='/']");
@@ -74,14 +77,25 @@ addEventListener("popstate", () => render());
 
 function drawBar(waiting) {
   const here = location.pathname;
-  const link = p => h("a", { href: p, "aria-current": here === p && "page" }, PAGES[p][0], p === "/customers" && waiting ? h("b", { title: `${waiting} approved and waiting for a call` }, n0(waiting)) : "");
-  bar.hidden = false;
-  bar.replaceChildren(h("div", { class: "bar-in" },
-    h("a", { class: "logo", href: "/" }, bars(), "TelcoPulse"),
-    h("nav", { "aria-label": "Main" }, ["/", "/customers", "/check", "/results"].map(link)),
-    h("div", { class: "who" }, me.role === "admin" && h("a", { href: "/admin", "aria-current": here === "/admin" && "page" }, "Admin"),
-      me.testing ? h("span", {}, "Testing mode") : [h("span", {}, me.username), h("button", { class: "link", onclick: signOut }, "Sign out")])));
+  const link = p => h("a", { href: p, "aria-current": here === p && "page" }, icon(p), h("span", {}, PAGES[p][0]), p === "/customers" && waiting ? h("b", { title: `${waiting} approved and waiting for a call` }, n0(waiting)) : "");
+  document.body.classList.add("app");
+  document.body.classList.remove("menu");
+  bar.hidden = topBar.hidden = false;
+  bar.replaceChildren(h("a", { class: "logo", href: "/" }, bars(), h("span", {}, "TelcoPulse", h("small", {}, "Customer retention"))),
+    h("nav", { "aria-label": "Main" }, ["/", "/customers", "/check", "/analytics", "/results"].map(link)),
+    me.role === "admin" && h("nav", { "aria-label": "System" }, h("p", {}, "System"), ["/model", "/monitoring", "/admin"].map(link)),
+    champion && h("a", { class: "champion", href: "/model" }, h("strong", {}, "Model in use"), h("span", {}, champion.algorithm), h("span", {}, `ROC-AUC ${pct1(champion.metrics.roc_auc)}`)));
+  topBar.replaceChildren(h("button", { class: "burger", "aria-label": "Open the menu", onclick: () => document.body.classList.toggle("menu") }, h("i"), h("i"), h("i")),
+    h("strong", {}, (PAGES[here] || PAGES["/"])[0]),
+    h("div", { class: "who" }, h("button", { class: "btn main slim", onclick: openUpload }, "Upload customers"),
+      me.testing ? h("span", { class: "chip" }, "Testing mode") : [h("span", {}, me.username), h("button", { class: "link", onclick: signOut }, "Sign out")]));
 }
+function openUpload() {
+  panel.replaceChildren(h("div", { class: "panel stack", style: "--gap:24px" }, h("div", { class: "row between" }, h("h2", { id: "panel-title" }, "Upload customers"), h("button", { class: "btn slim", onclick: () => panel.close() }, "Close")),
+    uploader(() => { panel.close(); toast("Your customer list is ready"); go("/"); }), columnsHelp()));
+  panel.showModal();
+}
+let champion = null;
 let waitingCalls = 0;
 async function refreshWaiting() {
   try { waitingCalls = (await api("/api/offers?status=to_call&size=1")).total; drawBar(waitingCalls); } catch { /* the page shows its own error */ }
@@ -92,9 +106,12 @@ async function render() {
   document.title = `${title} | TelcoPulse`;
   drawBar(waitingCalls);
   let content;
+  waitingMounts.length = 0;
   try { content = await draw(); } catch (e) { content = h("div", { class: "stack" }, errorBox(e), h("button", { class: "btn", onclick: render }, "Try again")); }
   if (mine !== visit || me.state !== "signed_in") return;
+  clearCharts();
   main.replaceChildren(content);
+  mountCharts();
   scrollTo(0, 0); main.focus({ preventScroll: true });
 }
 async function signOut() { await api("/api/logout", { method: "POST" }).catch(() => {}); me = {}; waitingCalls = 0; history.replaceState({}, "", "/"); start(); }
@@ -102,8 +119,9 @@ async function signOut() { await api("/api/logout", { method: "POST" }).catch(()
 /* ---------- Sign in and first-time setup ---------- */
 async function start() {
   try { me = await api("/api/me"); } catch (e) { bar.hidden = true; main.replaceChildren(h("div", { class: "stack" }, errorBox(e), h("button", { class: "btn main", onclick: start }, "Try again"))); return; }
-  if (me.state === "signed_in") { render(); refreshWaiting(); return; }
-  bar.hidden = true;
+  if (me.state === "signed_in") { render(); refreshWaiting(); if (me.role === "admin") api("/api/admin/model").then(m => { champion = m; drawBar(waitingCalls); }).catch(() => {}); return; }
+  bar.hidden = topBar.hidden = true;
+  document.body.classList.remove("app");
   document.title = "TelcoPulse";
   const first = me.state === "setup", problem = h("div");
   const form = h("form", { class: "stack", onsubmit: async e => {
@@ -169,32 +187,6 @@ const columnsHelp = () => h("section", {}, h("div", { class: "row between" }, h(
   h("div", { class: "tablewrap", style: "margin-top:12px" }, h("table", {}, h("thead", {}, h("tr", {}, ["Column", "What goes in it", "Needed?"].map(t => h("th", { scope: "col" }, t)))),
     h("tbody", {}, [["Months as a customer", "A number, such as 14", "Yes"], ["Monthly bill", "A number, such as 70.50", "Yes"], ["Contract type", "Month-to-month, One year or Two year", "Yes"], ["Internet service", "Fiber optic, DSL or No", "Yes"],
       ["Customer ID, name, phone", "Shown to your team so they know who to call", "Helpful"], ["Tech support, online security, payment method", "Yes or No, and how they pay", "More accurate"]].map(r => h("tr", {}, r.map(c => h("td", {}, c))))))));
-
-/* ---------- Home ---------- */
-async function home() {
-  const o = await api("/api/overview");
-  waitingCalls = o.waiting_calls ?? waitingCalls; drawBar(waitingCalls);
-  const reload = () => { toast("Your customer list is ready"); render(); };
-  if (!o.has_data) return h("div", {}, h("div", { class: "stack" }, h("h1", {}, "Start with your customer list"), h("p", { class: "lead" }, "We'll show you who is likely to leave, why, and what to offer them. It takes a few seconds.")),
-    h("section", { style: "margin-top:32px" }, uploader(reload)), columnsHelp());
-  const L = o.levels, atRisk = L.HIGH.customers + L.MEDIUM.customers;
-  const say = { HIGH: "Call these first", MEDIUM: "Call when you can", LOW: "No action needed" };
-  const upload = h("div", { hidden: true, style: "margin-top:20px" }, uploader(reload));
-  return h("div", {},
-    h("section", {},
-      h("h1", {}, atRisk ? `${n0(atRisk)} of your ${n0(o.customers)} customers may leave` : `None of your ${n0(o.customers)} customers look likely to leave`),
-      atRisk > 0 && h("p", { class: "lead", style: "margin-top:12px" }, `Together they pay ${money(L.HIGH.yearly + L.MEDIUM.yearly)} a year. If nobody calls them, expect to lose about ${money(L.HIGH.expected_loss + L.MEDIUM.expected_loss)} of that.`),
-      h("div", { class: "band" }, Object.keys(LEVEL).filter(k => L[k].customers).map(k => h("button", { class: k, style: `flex:${L[k].customers}`, "aria-label": `Show ${plural(L[k].customers, "customer")} at ${LEVEL[k].toLowerCase()}`, onclick: () => go(`/customers?level=${k.toLowerCase()}`) }))),
-      h("div", { class: "legend" }, Object.keys(LEVEL).map(k => h("div", {}, risk(k), h("strong", { class: "num" }, n0(L[k].customers)), h("span", { class: "muted" }, say[k])))),
-      atRisk > 0 && h("div", { class: "row", style: "margin-top:28px" }, h("a", { class: "btn main", href: "/customers" }, "See who to call"), o.waiting_calls > 0 && h("a", { class: "btn", href: "/customers?level=all&show=to_call" }, `${plural(o.waiting_calls, "approved offer")} to call`))),
-    o.top.length > 0 && h("section", { class: "stack" }, h("h2", {}, "Start with these customers"), customerList(o.top)),
-    h("section", { class: "stack" }, h("h2", {}, "About this list"),
-      h("p", {}, `${o.filename}, uploaded ${when(o.uploaded_at)} by ${o.uploaded_by}. ${plural(o.rows_in_file, "row")} in the file, ${plural(o.customers, "customer")} checked.`),
-      o.notes.map(n => h("p", { class: n.type === "warning" ? "warn" : "muted" }, n.count ? `${plural(n.count, n.type === "warning" ? "customer" : "row")} ${n.text}.` : n.text)),
-      o.drift_detected && h("p", { class: "warn" }, `This list looks different from the customers the system learned from (${o.drifted_features.join(", ").toLowerCase()}), so results may be less accurate. Ask an admin to train it on your own customers.`),
-      h("details", {}, h("summary", {}, "How sure is it?"), h("p", { class: "muted", style: "margin-top:8px;max-width:68ch" }, `We tested it on ${n0(Object.values(o.level_rates).reduce((a, r) => a + r.customers, 0))} past customers it had never seen. Of those marked high risk, ${outOfTen(o.level_rates.HIGH.left_rate)} really left. For medium risk it was ${outOfTen(o.level_rates.MEDIUM.left_rate)}, and for low risk ${outOfTen(o.level_rates.LOW.left_rate)}. It is a guide for who to call, not a certainty.`)),
-      h("button", { class: "btn", onclick: e => { upload.hidden = !upload.hidden; e.target.setAttribute("aria-expanded", !upload.hidden); if (!upload.hidden) upload.scrollIntoView({ block: "center" }); } }, "Upload a new list"), upload));
-}
 
 /* ---------- Customer rows, approving, status ---------- */
 const who = c => c.name || c.customer_id;
@@ -295,39 +287,12 @@ async function customersPage() {
   const first = await load();
   if (first && !first.has_data) return h("div", { class: "stack" }, h("h1", {}, "No customers yet"), h("p", { class: "lead" }, "Upload your customer list and the people worth calling will appear here."), h("a", { class: "btn main", href: "/" }, "Upload a list"));
   return h("div", {}, h("div", { class: "row between" }, h("h1", {}, "Customers to call"), exportLink),
-    h("div", { class: "tools" },
+    h("div", { class: "sheet", style: "margin-top:22px" }, h("div", { class: "tools", style: "margin-top:0" },
       h("div", { class: "find field" }, field("Find a customer", h("input", { type: "search", value: state.search, placeholder: "Name, ID or phone", oninput: e => { clearTimeout(typing); typing = setTimeout(() => set("search")(e), 250); } }))),
       field("Risk", select("level", [["at_risk", "High and medium"], ["high", "High only"], ["medium", "Medium only"], ["low", "Low only"], ["all", "Everyone"]], state.level, set("level"))),
       field("Offer", select("show", [["any", "Any"], ["new", "Not approved yet"], ["to_call", "Approved, to call"], ["approved", "All approved"]], state.show, set("show"))),
       field("Show first", select("sort", [["loss", "Most money at stake"], ["risk", "Highest risk"], ["bill", "Biggest bill"], ["newest", "Newest customers"]], state.sort, set("sort")))),
-    body, foot);
-}
-
-/* ---------- Check one customer ---------- */
-async function checkPage() {
-  const out = h("div", { "aria-live": "polite" }, h("p", { class: "muted" }, "Fill in the customer's details and the answer appears here."));
-  const addons = h("div", { class: "grid" }, field("Tech support", select("TechSupport", [["No", "No"], ["Yes", "Yes"]])), field("Online security", select("OnlineSecurity", [["No", "No"], ["Yes", "Yes"]])));
-  const form = h("form", { class: "stack", style: "--gap:20px", onsubmit: async e => {
-    e.preventDefault();
-    const f = Object.fromEntries(new FormData(form));
-    f.tenure = +f.tenure; f.MonthlyCharges = +f.MonthlyCharges;
-    try {
-      const r = await working($("button", form), "Checking", () => api("/predict", { method: "POST", body: f }));
-      const head = { HIGH: "Likely to leave", MEDIUM: "Might leave", LOW: "Likely to stay" };
-      out.replaceChildren(h("div", { class: `answer stack ${r.level}`, style: "--gap:22px" },
-        h("div", { class: "stack", style: "--gap:8px" }, risk(r.level), h("h2", {}, head[r.level]), h("p", {}, `${pct(r.probability)} chance of leaving. This customer pays ${money(r.yearly_bill)} a year.`)),
-        r.reasons.up.length > 0 && h("div", {}, h("h3", { style: "margin-bottom:8px" }, "Why they may leave"), h("ul", { class: "why" }, r.reasons.up.map(x => h("li", {}, x.text)))),
-        r.reasons.down.length > 0 && h("div", {}, h("h3", { style: "margin-bottom:8px" }, "What keeps them"), h("ul", { class: "why good" }, r.reasons.down.map(x => h("li", {}, x.text)))),
-        h("div", {}, h("h3", { style: "margin-bottom:10px" }, r.level === "LOW" ? "What to do" : "What to offer"), offerOptions(r.level === "LOW" ? r.offers.slice(0, 1) : r.offers))));
-      if (innerWidth < 940) out.scrollIntoView({ block: "start" });
-    } catch (err) { out.replaceChildren(errorBox(err)); }
-  } },
-    h("div", { class: "grid" }, field("Months as a customer", h("input", { type: "number", name: "tenure", min: 0, max: 600, step: 1, required: true, inputmode: "numeric" })), field(`Monthly bill (${me.currency})`, h("input", { type: "number", name: "MonthlyCharges", min: 0.01, step: "any", required: true, inputmode: "decimal" }))),
-    h("div", { class: "grid" }, field("Contract", select("Contract", [["Month-to-month", "Month-to-month"], ["One year", "1 year"], ["Two year", "2 years"]])),
-      field("Internet", select("InternetService", [["Fiber optic", "Fibre"], ["DSL", "DSL"], ["No", "No internet"]], null, e => addons.hidden = e.target.value === "No"))),
-    addons, field("How they pay", select("PaymentMethod", [["Electronic check", "Electronic check"], ["Mailed check", "Mailed check"], ["Bank transfer (automatic)", "Bank transfer, automatic"], ["Credit card (automatic)", "Credit card, automatic"]])),
-    h("button", { class: "btn main" }, "Check this customer"));
-  return h("div", {}, h("h1", {}, "Check one customer"), h("p", { class: "lead", style: "margin:12px 0 34px" }, "Useful while they are on the phone. Nothing you type here is saved."), h("div", { class: "split" }, form, out));
+    body), foot);
 }
 
 /* ---------- Results ---------- */
@@ -339,8 +304,10 @@ async function resultsPage() {
   const headline = r.known ? `${n0(c.stayed.offers)} of ${plural(r.known, "customer")} stayed` : `${plural(r.total, "offer")} approved, no outcomes yet`;
   return h("div", {}, h("div", { class: "row between" }, h("h1", {}, headline), h("a", { class: "btn", href: "/api/offers/export", download: true }, "Download offers")),
     h("p", { class: "lead", style: "margin-top:12px" }, r.known ? `They pay ${money(c.stayed.yearly)} a year. Their offers cost up to ${money(c.stayed.cost)} a year. Some may have stayed without an offer.` : "After each call, mark whether the customer stayed or left."),
+    h("div", { class: "cards two", style: "margin-top:24px" }, chartCard("Where the offers stand", null, 210, () => ({ type: "bar", data: { labels: Object.values(STATUS), datasets: [{ label: "Offers", data: Object.keys(STATUS).map(k => c[k].offers), backgroundColor: ["#c07f1e", "#1779ad", RISK.LOW, RISK.HIGH], borderRadius: 4, maxBarThickness: 34 }] }, options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } } })),
+      chartCard("Yearly bills by outcome", null, 210, () => ({ type: "doughnut", data: { labels: ["Waiting", "Stayed", "Left"], datasets: [{ data: [c.to_call.yearly + c.called.yearly, c.stayed.yearly, c.left.yearly], backgroundColor: ["#c07f1e", RISK.LOW, RISK.HIGH], borderWidth: 2 }] }, options: { cutout: "66%", plugins: { legend: { position: "right" }, tooltip: { callbacks: { label: x => ` ${x.label}: ${money(x.parsed)}` } } } } }))),
     h("div", { class: "stats" }, Object.keys(STATUS).map(k => h("div", {}, h("span", { class: "muted" }, STATUS[k]), h("strong", { class: "num" }, n0(c[k].offers))))),
-    h("section", { class: "stack" }, h("h2", {}, "Offers"), h("ul", { class: "list" }, list.offers.map(o => h("li", {},
+    h("section", { class: "stack sheet" }, h("h2", {}, "Offers"), h("ul", { class: "list" }, list.offers.map(o => h("li", {},
       h("div", {}, h("p", {}, h("strong", {}, o.name || o.customer_id)), o.phone && h("a", { href: "tel:" + o.phone.replace(/[^\d+]/g, "") }, o.phone), h("p", { class: "muted small" }, `Risk was ${pct(o.risk_before)}`)),
       h("div", {}, h("p", {}, o.title), h("p", { class: "muted small" }, `Bill ${money(o.yearly)} a year`)),
       h("p", { class: "muted small" }, `Approved by ${o.created_by} on ${when(o.created_at)}`), h("div", {}, statusSelect(o, o.name || o.customer_id, render))))),
@@ -348,37 +315,14 @@ async function resultsPage() {
 }
 
 /* ---------- Admin ---------- */
-const TABS = { model: ["Accuracy", adminModel], data: ["Data check", adminData], train: ["Training", adminTrain], savings: ["Savings estimate", adminSavings], settings: ["Offers and currency", adminSettings], team: ["Team", adminTeam], connect: ["Connect a system", adminConnect] };
+const TABS = { train: ["Training", adminTrain], settings: ["Offers and currency", adminSettings], team: ["Team", adminTeam], connect: ["Connect a system", adminConnect] };
 async function adminPage() {
   if (me.role !== "admin") return h("div", { class: "stack" }, h("h1", {}, "Admins only"), h("p", { class: "lead" }, "Ask an admin if you need something changed here."), h("a", { class: "btn main", href: "/" }, "Go to Home"));
-  const tab = TABS[new URLSearchParams(location.search).get("tab")] ? new URLSearchParams(location.search).get("tab") : "model";
-  return h("div", {}, h("h1", {}, "Admin"), h("div", { class: "tabs" }, Object.entries(TABS).map(([k, [t]]) => h("a", { href: `/admin?tab=${k}`, "aria-current": k === tab && "page" }, t))), await TABS[tab][1]());
+  const tab = TABS[new URLSearchParams(location.search).get("tab")] ? new URLSearchParams(location.search).get("tab") : "train";
+  return h("div", {}, h("h1", {}, "Settings"), h("div", { class: "tabs" }, Object.entries(TABS).map(([k, [t]]) => h("a", { href: `/admin?tab=${k}`, "aria-current": k === tab && "page" }, t))), h("div", { class: "sheet" }, await TABS[tab][1]()));
 }
 const table = (heads, rows) => h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, heads.map(t => h("th", { scope: "col" }, t)))), h("tbody", {}, rows.map(r => h("tr", {}, r.map(c => h("td", {}, c)))))));
 const d3 = x => x == null ? "Not recorded" : x.toFixed(3);
-async function adminModel() {
-  const [m, ml] = await Promise.all([api("/api/admin/model"), api("/api/admin/mlflow")]);
-  const top = Math.max(...m.importance.map(i => i.relative_influence));
-  return h("div", {},
-    h("section", { class: "stack" }, h("h2", {}, `Results on ${n0(m.test_rows)} customers it had never seen`),
-      h("p", { style: "max-width:70ch" }, `It caught ${pct(m.metrics.recall)} of the customers who left. ${pct(m.metrics.precision)} of the people it flagged really did leave. In use: ${m.algorithm}, trained on ${n0(m.train_rows)} customers from ${m.source} on ${when(m.trained_at)}.`),
-      table(["Risk level", "Starts at", "Customers in the test", "Really left"], ["HIGH", "MEDIUM", "LOW"].map(k => [risk(k), pct(k === "HIGH" ? m.high_threshold : k === "MEDIUM" ? m.decision_threshold : 0), n0(m.levels[k].customers), pct(m.levels[k].left_rate)])),
-      h("p", { class: "muted" }, `ROC-AUC ${d3(m.metrics.roc_auc)}, recall ${d3(m.metrics.recall)}, precision ${d3(m.metrics.precision)}, F1 ${d3(m.metrics.f1_score)}, accuracy ${d3(m.metrics.accuracy)}.`)),
-    h("section", { class: "stack" }, h("h2", {}, "What affects the risk most"), h("p", { class: "muted" }, "Average SHAP influence across customers."),
-      table(["Detail", "", "Share of influence"], m.importance.map(i => [i.feature, h("div", { class: "meter" }, h("i", { style: `width:${i.relative_influence / top * 100}%` })), i.relative_influence.toFixed(1) + "%"]))),
-    h("section", { class: "stack" }, h("h2", {}, "Algorithms compared"), h("p", { class: "muted" }, "5-fold cross-validation on the training customers only. Each cut-off is set to catch at least 75% of leavers."),
-      table(["Algorithm", "Type", "ROC-AUC", "Recall", "Precision", "F1"], m.leaderboard.map(r => [h("span", {}, r.algorithm, r.algorithm === m.algorithm && h("strong", {}, " (in use)")), r.model_family, d3(r.roc_auc), d3(r.recall), d3(r.precision), d3(r.f1_score)]))),
-    h("section", { class: "stack" }, h("h2", {}, "MLflow runs"), ml.runs.length ? table(["Run", "Name", "Date", "ROC-AUC", "Recall"], ml.runs.map(r => [h("code", {}, r.id), r.name, when(r.started), d3(r.roc_auc), d3(r.recall)])) : h("p", {}, "No runs recorded yet. They appear after training.")),
-    h("section", { class: "stack" }, h("h2", {}, "Since the server started"), h("dl", { class: "facts" }, [["Customers scored", n0(m.service.predictions)], ["Time per customer", m.service.ms_per_customer == null ? "No data yet" : m.service.ms_per_customer + " ms"], ["Failed requests", n0(m.service.failed)], ["Running for", plural(Math.floor(m.service.uptime_seconds / 60), "minute")]].map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]))));
-}
-async function adminData() {
-  const { drift: d } = await api("/api/admin/model");
-  if (!d) return h("div", { class: "stack" }, h("h2", {}, "Nothing to check yet"), h("p", {}, "Each uploaded list is compared with the customers the system learned from."), h("a", { class: "btn main", href: "/" }, "Upload a list"));
-  return h("div", { class: "stack" }, h("h2", {}, !d.enough_customers ? "Too few customers to compare" : d.drift_detected ? "This list looks different from the training customers" : "This list looks like the training customers"),
-    h("p", { class: d.drift_detected ? "warn" : "muted" }, !d.enough_customers ? `${d.filename} has ${plural(d.customers, "customer")}. At least 100 are needed for a fair comparison.` : d.drift_detected ? "Results may be less accurate. Train the system on your own customers to fix this." : `${d.filename}, ${plural(d.customers, "customer")}, checked ${when(d.checked_at)}.`),
-    table(["Detail", "Training customers", "This list", "PSI", "KS p-value", "Result"], d.features.map(f => [f.feature, f.before, f.now, d3(f.psi), f.p_value == null ? "Not used" : f.p_value < 0.001 ? "< 0.001" : d3(f.p_value), f.drifted ? h("strong", { style: "color:var(--high)" }, "Different") : "Similar"])),
-    h("p", { class: "muted small" }, "A PSI above 0.25 counts as different. Numbers must also fail a Kolmogorov-Smirnov test (p below 0.05)."));
-}
 async function adminTrain() {
   const m = await api("/api/admin/model"), out = h("div");
   const input = h("input", { type: "file", accept: ".csv,.xlsx", hidden: true, onchange: async () => {
@@ -395,29 +339,11 @@ async function adminTrain() {
     h("p", { style: "max-width:68ch" }, "The new model is tested against the current one and replaces it only if it does better."), btn, input, out),
     h("section", { class: "stack" }, h("h2", {}, "Training history"), table(["Date", "File", "Algorithm", "ROC-AUC", "Outcome"], m.history.map(x => [when(x.timestamp), x.source, x.algorithm, d3(x.candidate_metrics.roc_auc), x.promoted ? "Put into use" : "Not used"]))));
 }
-async function adminSavings() {
-  const o = await api("/api/overview"), at = o.has_data && o.levels, yearly = at ? Math.round((at.HIGH.yearly + at.MEDIUM.yearly) / Math.max(1, at.HIGH.customers + at.MEDIUM.customers)) : 780;
-  const out = h("div");
-  const num = (name, value, extra) => h("input", { type: "number", name, value, required: true, step: "any", min: 0, ...extra });
-  const form = h("form", { class: "stack", oninput: () => { clearTimeout(form.t); form.t = setTimeout(run, 200); }, onsubmit: e => { e.preventDefault(); run(); } }, h("div", { class: "grid" },
-    field("Customers", num("cohort_size", o.has_data ? Math.max(10, o.customers) : 1000, { min: 10 })), field("Share who would leave (%)", num("churn_rate", 26.5, { min: 1, max: 90 })),
-    field(`Yearly bill per customer (${me.currency})`, num("yearly_bill", yearly, { min: 1 })), field(`Cost of one accepted offer (${me.currency})`, num("offer_cost", Math.round(yearly * .1))),
-    field("Customers who accept and stay (%)", num("acceptance_rate", 30, { max: 100 }), "Your own guess. Use your Results page once you have outcomes.")));
-  async function run() {
-    if (!form.checkValidity()) return;
-    const f = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, +v])); f.churn_rate /= 100; f.acceptance_rate /= 100; f.cohort_size = Math.round(f.cohort_size);
-    try { const r = await api("/api/roi-simulation", { method: "POST", body: f });
-      out.replaceChildren(h("div", { class: "stack" }, h("h2", {}, r.net_gain >= 0 ? `About ${money(r.net_gain)} a year better off` : `About ${money(-r.net_gain)} a year worse off`), h("dl", { class: "facts" }, [["Would leave", n0(r.expected_leavers)], ["Of those, you would call", n0(r.leavers_reached)], ["Calls in total", n0(r.customers_contacted)], ["Customers kept", n0(r.customers_kept)], ["Income kept", money(r.income_kept)], ["Cost of offers", money(r.offer_cost)]].map(([k, v]) => [h("dt", {}, k), h("dd", { class: "num" }, v)])), h("p", { class: "muted small" }, "Uses this system's measured test results. Offers accepted by people who would have stayed anyway are counted as a cost. Staff time is not included."))); }
-    catch (e) { out.replaceChildren(errorBox(e)); }
-  }
-  run();
-  return h("div", { class: "split" }, h("div", { class: "stack", style: "--gap:22px" }, h("h2", {}, "What could calling them be worth?"), form), out);
-}
 async function adminSettings() {
   const s = await api("/api/admin/settings"), out = h("div");
   const num = (name, min, max) => h("input", { type: "number", name, value: s[name], min, max, step: "any", required: true });
   const form = h("form", { class: "stack", style: "max-width:680px;--gap:24px", onsubmit: async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(form)); for (const k in f) if (k !== "currency") f[k] = +f[k];
-    try { await working($("button", form), "Saving", () => api("/api/admin/settings", { method: "PUT", body: f })); me.currency = f.currency; out.replaceChildren(h("p", { class: "good-note", role: "status" }, "Settings saved. Upload your customer list again to update the offers.")); } catch (err) { out.replaceChildren(errorBox(err)); } } },
+    try { await working($("button", form), "Saving", () => api("/api/admin/settings", { method: "PUT", body: f })); me.currency = f.currency; me.units_per_usd = f.units_per_usd; out.replaceChildren(h("p", { class: "good-note", role: "status" }, "Settings saved. Upload your customer list again to update the offers.")); } catch (err) { out.replaceChildren(errorBox(err)); } } },
     h("h2", {}, "Currency"), h("div", { class: "grid" }, field("Symbol", h("input", { type: "text", name: "currency", value: s.currency, maxlength: 4, required: true }), "The currency used in your files, such as $ or ₹."), field("How many make 1 US dollar?", num("units_per_usd", 0.0001, 1000000), "Use 1 for dollars. The system learned from bills in dollars.")),
     h("h2", {}, "What each offer costs you"), h("p", { class: "muted" }, "As a share of the customer's bill, in percent."),
     h("div", { class: "grid" }, field("Discount for a 1-year contract (%)", num("discount_1yr", 0, 60)), field("Discount for a 2-year contract (%)", num("discount_2yr", 0, 60)), field("Cost of free tech support (%)", num("support_cost", 0, 60)), field("Cost of free online security (%)", num("security_cost", 0, 60))),

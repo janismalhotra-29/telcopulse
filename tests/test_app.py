@@ -17,7 +17,7 @@ def send(c, text, name="list.csv", url="/api/upload", **data):
 
 # ---------- Sign-in ----------
 @pytest.mark.parametrize("path", ["/api/overview", "/api/customers", "/api/customers/export", "/api/offers", "/api/offers/export",
-                                  "/api/results", "/api/admin/model", "/api/admin/team", "/api/admin/settings", "/api/sample-file"])
+                                  "/api/results", "/api/dashboard", "/api/past-customers", "/api/admin/model", "/api/admin/team", "/api/admin/settings", "/api/sample-file"])
 def test_nothing_is_visible_without_signing_in(visitor, path):
     assert visitor.get(path).status_code == 401
 
@@ -186,6 +186,47 @@ def test_download_cannot_run_formulas(admin):
     assert rows[1][1].startswith("'=")
 
 
+# ---------- Dashboard ----------
+def test_dashboard_matches_the_customer_list(loaded):
+    d = loaded.get("/api/dashboard").json()
+    o = loaded.get("/api/overview").json()
+    assert d["customers"] == 1409 == sum(d["spread"])
+    for dim, groups in d["groups"].items():
+        assert sum(g["customers"] for g in groups) == 1409, dim
+        assert sum(g["at_risk"] for g in groups) == d["at_risk"] == loaded.get("/api/customers").json()["total"]
+    assert abs(d["expected_loss"] - o["levels"]["HIGH"]["expected_loss"] - o["levels"]["MEDIUM"]["expected_loss"]) < 1
+
+
+def test_dashboard_filters(loaded):
+    every = {g["name"]: g for g in loaded.get("/api/dashboard").json()["groups"]["contract"]}
+    d = loaded.get("/api/dashboard", params={"contract": "One year"}).json()
+    assert d["customers"] == every["One year"]["customers"] and d["at_risk"] == every["One year"]["at_risk"]
+    assert {g["name"]: g for g in d["groups"]["contract"]} == every  # a graph keeps its other bars
+    assert loaded.get("/api/dashboard", params={"contract": "One year", "level": "LOW"}).json()["at_risk"] == 0
+    assert loaded.get("/api/dashboard", params={"contract": "Nope"}).status_code == 422
+
+
+def test_dashboard_changes_with_a_new_list(loaded):
+    send(loaded, "tenure,MonthlyCharges,Contract,InternetService\n1,99,monthly,fiber\n70,20,2 years,no\n")
+    d = loaded.get("/api/dashboard").json()
+    assert d["customers"] == 2 and d["is_sample"] is False
+
+
+def test_past_customer_graphs_come_from_the_dataset(admin):
+    p, df = admin.get("/api/past-customers").json(), pd.read_csv("data/telco_customers.csv")
+    has = df[(df["InternetService"] != "No") & (df["TechSupport"] == "Yes")]
+    support = next(s for s in p["services"] if s["name"] == "Tech support")
+    assert support["with_rate"] == round((has["Churn"] == "Yes").mean(), 4)
+    for curve in p["still_here"].values():
+        assert curve[0] == 100 and all(a >= b for a, b in zip(curve, curve[1:]))
+
+
+def test_testing_mode_opens_with_sample_customers(monkeypatch):
+    monkeypatch.setenv("TELCOPULSE_LOGIN", "off")
+    with TestClient(app, client=("127.0.0.1", 5000)) as c:
+        assert c.get("/api/dashboard", headers={"host": "localhost:8000"}).json()["is_sample"] is True
+
+
 # ---------- Predictions ----------
 @pytest.mark.parametrize("change", [{"tenure": -5}, {"Contract": "Forever"}, {"MonthlyCharges": 0}, {"tenure": None}])
 def test_bad_details_are_refused(admin, change):
@@ -205,7 +246,7 @@ def test_admin_page_shows_measured_numbers(loaded):
 
 def test_pages_and_health(visitor):
     assert visitor.get("/health").json()["status"] == "ok"
-    for path in ("/", "/customers", "/check", "/results", "/admin"):
+    for path in ("/", "/customers", "/check", "/analytics", "/results", "/model", "/monitoring", "/admin"):
         r = visitor.get(path)
         assert r.status_code == 200 and "Content-Security-Policy" in r.headers
     assert "https://" not in visitor.get("/").text + visitor.get("/static/app.css").text

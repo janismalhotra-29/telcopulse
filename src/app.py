@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from src import auth, config, service, store
+from src import auth, config, insights, service, store
 from src.drift import detect_drift
 from src.explain import global_importance
 from src.ingest import FIELDS, FileProblem, NeedsMapping, prepare, read_table, scale_free
@@ -31,6 +31,7 @@ STARTED = time.time()
 METRICS = {"predictions": 0, "seconds": 0.0, "failed": 0}
 STATIC = os.path.join(config.BASE_DIR, "src", "static")
 _retrain_lock = threading.Lock()
+SAMPLE_NAME = "Sample customers.csv"
 
 
 @asynccontextmanager
@@ -38,6 +39,8 @@ async def lifespan(_app):
     store.init()
     auth.bootstrap()
     service.model()
+    if not auth.login_required():
+        load_sample_for_testing()
     yield
 
 
@@ -57,6 +60,8 @@ async def security_headers(request: Request, call_next):
         response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
+    elif request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"  # Updates show up without clearing the browser.
     return response
 
 
@@ -77,7 +82,7 @@ def page():
     return FileResponse(os.path.join(config.BASE_DIR, "src", "templates", "index.html"), headers={"Cache-Control": "no-cache"})
 
 
-for _path in ("/", "/customers", "/check", "/results", "/admin"):
+for _path in ("/", "/customers", "/check", "/analytics", "/results", "/model", "/monitoring", "/admin"):
     app.add_api_route(_path, page, include_in_schema=False)
 
 
@@ -129,7 +134,7 @@ def me(request: Request):
     if not user:
         return {"state": "signed_out"}
     s = get_settings()
-    return {"state": "signed_in", "username": user["username"], "role": user["role"], "currency": s["currency"],
+    return {"state": "signed_in", "username": user["username"], "role": user["role"], "currency": s["currency"], "units_per_usd": s["units_per_usd"],
             "testing": auth.is_tester(request)}
 
 
@@ -199,7 +204,15 @@ def upload(file: UploadFile = File(...), mapping: str = Form(""), user=Depends(a
 @app.post("/api/upload/sample", include_in_schema=False)
 def upload_sample(user=Depends(auth.staff)):
     with open(config.SAMPLE_PATH, "rb") as f:
-        return upload(UploadFile(io.BytesIO(f.read()), filename="Sample customers.csv"), "", user)
+        return upload(UploadFile(io.BytesIO(f.read()), filename=SAMPLE_NAME), "", user)
+
+
+def load_sample_for_testing():
+    """In testing mode the dashboard opens with the sample customers instead of an empty page."""
+    with db() as con:
+        empty = store.latest_batch(con) is None
+    if empty:
+        upload_sample({"username": "TelcoPulse"})
 
 
 @app.get("/api/sample-file", include_in_schema=False)
@@ -240,6 +253,32 @@ def overview(_user=Depends(auth.staff)):
             "rows_in_file": b["rows_in_file"], "customers": sum(v["customers"] for v in levels.values()), "levels": levels,
             "notes": json.loads(b["notes"]), "drift_detected": drift["drift_detected"], "drifted_features": drift["drifted_features"],
             "level_rates": service.model()["levels"], "top": [customer_view(r, {}) for r in top], "waiting_calls": waiting}
+
+
+@app.get("/api/dashboard", include_in_schema=False)
+def dashboard(level: Literal["", "HIGH", "MEDIUM", "LOW"] = "", contract: str = Query("", max_length=40),
+              internet: str = Query("", max_length=40), tenure_group: str = Query("", max_length=10), _user=Depends(auth.staff)):
+    chosen = {"level": level, "contract": contract, "internet": internet, "tenure_group": tenure_group}
+    for k, v in chosen.items():
+        if v and v not in insights.DIMENSIONS[k]:
+            raise HTTPException(422, "That filter is not one of the choices.")
+    with db() as con:
+        b = store.latest_batch(con)
+        if not b:
+            return {"has_data": False}
+        d = insights.dashboard(b["id"], chosen)
+        ids = d.pop("top_ids")
+        rows = {r["customer_id"]: r for r in con.execute(
+            f"SELECT * FROM customers WHERE batch_id=? AND customer_id IN ({','.join('?' * len(ids))})", [b["id"], *ids])}
+        found = offers_for(con, ids)
+        recent = [dict(r) for r in con.execute("SELECT * FROM offers ORDER BY updated_at DESC, id DESC LIMIT 5")]
+    return {"has_data": True, "filename": b["filename"], "is_sample": b["filename"] == SAMPLE_NAME, "chosen": chosen, **d,
+            "top": [customer_view(rows[i], found) for i in ids], "recent_offers": recent, "results": results(_user)}
+
+
+@app.get("/api/past-customers", include_in_schema=False)
+def past_customers(_user=Depends(auth.staff)):
+    return insights.past_customers()
 
 
 SORTS = {"loss": "expected_loss DESC", "risk": "prob DESC", "bill": "monthly DESC", "newest": "tenure ASC, prob DESC"}
@@ -538,7 +577,7 @@ class Savings(BaseModel):
 
 
 @app.post("/api/roi-simulation", include_in_schema=False)
-def savings(req: Savings, _user=Depends(auth.admin)):
+def savings(req: Savings, _user=Depends(auth.staff)):
     return estimate_savings(service.model()["metrics"], **req.model_dump())
 
 

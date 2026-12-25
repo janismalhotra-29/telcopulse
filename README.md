@@ -4,7 +4,9 @@ TelcoPulse helps a telecom company keep its customers. Upload a customer list an
 
 ## Start it
 
-You need Python 3.13. In the project folder on Windows:
+You need Python 3.13. On Windows, double-click `start.bat`. It installs what is needed the first time, starts the app and opens http://localhost:8002.
+
+To start it by hand, open a command window in the project folder:
 
 ```bash
 python -m venv venv

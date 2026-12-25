@@ -29,11 +29,12 @@ uvicorn src.app:app --port 8000
 | Screen | What it is for |
 | :--- | :--- |
 | Dashboard | Key numbers, main graphs and who to call first. Click a graph or use Filters and everything updates. The More detail tab has risk by contract and internet type, the customer map, past lists and latest offers |
-| Customers to call | A ranked list with the reasons, a suggested offer and an approve button |
+| Customers at risk | A ranked list with the reasons, a suggested offer and an approve button. "Newly at risk" shows people who were low risk in your last list |
+| Call queue | One customer at a time: the offer, what to say, and how the call went. Notes, call-back days and Undo are included |
 | Campaign planner | Set the calls, budget and call cost. It picks the customers and offers worth the most, and approves them in one step |
 | Churn prediction | Sliders, a risk gauge, the reasons as a graph, and a before-and-after offer simulator |
 | Analytics and savings | Savings simulator, how long customers stay, and what extra services change |
-| Results | Approved offers, and who stayed or left |
+| Results | Who stayed or left, how each offer did, and why customers left |
 | Model performance | Algorithm comparison, SHAP influence, cut-off explorer, fairness check, MLflow runs |
 | Report | A page to print or save as PDF, from the dashboard |
 | Monitoring | Data drift and service numbers |
@@ -41,7 +42,11 @@ uvicorn src.app:app --port 8000
 
 Every graph has a "Show the numbers" table. The dashboard has no month-by-month trend, because the dataset has no dates. It shows risk by time as a customer instead. Upload a new list each month and "Your lists over time" shows whether risk is rising or falling. In testing mode it opens with the sample customers. Every page has light and dark colours, and each customer has a call script and a message to copy.
 
-Approving an offer adds the customer to the call list. TelcoPulse does not send messages to customers. A CRM can read approved offers from `GET /api/offers`.
+Press Ctrl+K on any page to find a customer.
+
+**Comparing two lists.** When both lists have customer IDs, the dashboard's More detail tab shows who became a risk, who is safe again, and who is no longer listed. Someone who is no longer listed may have left, or may just be missing from the file.
+
+Approving an offer adds the customer to the call queue. Call-backs that are due come first, then the customers with the most money at stake. TelcoPulse does not send messages to customers. A CRM can read approved offers from `GET /api/offers`.
 
 ## Customer file
 
@@ -103,7 +108,7 @@ python -m src.train                       # train again and rebuild the sample f
 python -m src.benchmark                   # compare the algorithms only
 python -m src.drift --data list.csv       # compare a file with the training customers
 python -m src.retrain --data labelled.csv # train on new data, keep it only if better
-pytest tests/                             # 103 tests, using a temporary database
+pytest tests/                             # 119 tests, using a temporary database
 mlflow ui --backend-store-uri sqlite:///mlflow.db
 ```
 
@@ -150,6 +155,7 @@ docker run -p 8000:8000 -v telcopulse-data:/app/store -e TELCOPULSE_LOGIN=on -e 
 | `src/prescriptive.py` | Offers and savings estimate |
 | `src/pipeline.py`, `train.py`, `benchmark.py`, `retrain.py` | Building the model |
 | `src/planner.py` | Chooses who to call within the limits |
+| `src/calls.py` | Call queue, history and offer results |
 | `src/insights.py` | Numbers behind the dashboard graphs |
 | `src/drift.py` | Compares new customers with the training customers (PSI and KS test) |
 | `src/auth.py`, `src/store.py` | Sign-in and database |

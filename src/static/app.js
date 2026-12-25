@@ -64,7 +64,7 @@ const select = (name, options, value, onchange) => {
 
 /* ---------- Navigation ---------- */
 const PAGES = {
-  "/": ["Dashboard", dashboardPage], "/customers": ["Customers to call", customersPage], "/planner": ["Campaign planner", plannerPage], "/check": ["Churn prediction", predictionPage],
+  "/": ["Dashboard", dashboardPage], "/customers": ["Customers at risk", customersPage], "/calls": ["Call queue", callsPage], "/planner": ["Campaign planner", plannerPage], "/check": ["Churn prediction", predictionPage],
   "/analytics": ["Analytics and savings", analyticsPage], "/results": ["Results", resultsPage], "/report": ["Report", reportPage],
   "/model": ["Model performance", modelPage], "/monitoring": ["Monitoring", monitoringPage], "/admin": ["Settings", adminPage] };
 function go(url) { history.pushState({}, "", url); render(); }
@@ -77,18 +77,18 @@ addEventListener("popstate", () => render());
 
 function drawBar(waiting) {
   const here = location.pathname;
-  const link = p => h("a", { href: p, "aria-current": here === p && "page" }, icon(p), h("span", {}, PAGES[p][0]), p === "/customers" && waiting ? h("b", { title: `${waiting} approved and waiting for a call` }, n0(waiting)) : "");
+  const link = p => h("a", { href: p, "aria-current": here === p && "page" }, icon(p), h("span", {}, PAGES[p][0]), p === "/calls" && waiting ? h("b", { title: `${plural(waiting, "call")} to make` }, n0(waiting)) : "");
   document.body.classList.add("app");
   document.body.classList.remove("menu");
   bar.hidden = topBar.hidden = false;
   bar.replaceChildren(h("a", { class: "logo", href: "/" }, bars(), h("span", {}, "TelcoPulse", h("small", {}, "Customer retention"))),
-    h("nav", { "aria-label": "Main" }, ["/", "/customers", "/planner", "/check", "/analytics", "/results"].map(link)),
+    h("nav", { "aria-label": "Main" }, ["/", "/customers", "/calls", "/planner", "/check", "/analytics", "/results"].map(link)),
     me.role === "admin" && h("nav", { "aria-label": "System" }, h("p", {}, "System"), ["/model", "/monitoring", "/admin"].map(link)),
     champion && h("a", { class: "champion", href: "/model" }, h("strong", {}, "Model in use"), h("span", {}, champion.algorithm), h("span", {}, `ROC-AUC ${pct1(champion.metrics.roc_auc)}`)));
   topBar.replaceChildren(h("button", { class: "burger", "aria-label": "Open the menu", onclick: () => document.body.classList.toggle("menu") }, h("i"), h("i"), h("i")),
     h("strong", {}, (PAGES[here] || PAGES["/"])[0]),
-    h("div", { class: "who" }, h("button", { class: "round", "aria-label": document.documentElement.dataset.theme === "dark" ? "Use light colours" : "Use dark colours", title: "Light or dark", onclick: () => { setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true); render(); } }, icon("theme")),
-      h("button", { class: "btn main slim", onclick: openUpload }, "Upload customers"),
+    h("div", { class: "who" }, h("button", { class: "round", "aria-label": "Find a customer", title: "Find a customer (Ctrl+K)", onclick: openSearch }, icon("find")), h("button", { class: "round", "aria-label": document.documentElement.dataset.theme === "dark" ? "Use light colours" : "Use dark colours", title: "Light or dark", onclick: () => { setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true); render(); } }, icon("theme")),
+      h("button", { class: "btn main slim", onclick: openUpload }, "Upload", h("span", { class: "wide" }, "\u00a0customers")),
       me.testing ? h("span", { class: "chip" }, "Testing mode") : [h("span", {}, me.username), h("button", { class: "link", onclick: signOut }, "Sign out")]));
 }
 function openUpload() {
@@ -99,7 +99,7 @@ function openUpload() {
 let champion = null;
 let waitingCalls = 0;
 async function refreshWaiting() {
-  try { waitingCalls = (await api("/api/offers?status=to_call&size=1")).total; drawBar(waitingCalls); } catch { /* the page shows its own error */ }
+  try { waitingCalls = (await api(callsUrl(0))).counts.ready; drawBar(waitingCalls); $("#callnow")?.replaceChildren(callsLink()); } catch { /* the page shows its own error */ }
 }
 async function render() {
   if (me.state !== "signed_in") return start();
@@ -241,7 +241,7 @@ function openCustomer(c, changed) {
     c.approved ? h("div", { class: "stack", style: "--gap:10px" }, h("h3", {}, "Approved offer"), h("p", {}, h("strong", {}, c.approved.title)), h("p", { class: "muted" }, c.approved.detail), field("What happened?", statusSelect(c.approved, who(c), changed)))
       : h("div", { class: "stack", style: "--gap:12px" }, h("h3", {}, "Choose an offer"), offerOptions(c.offers, k => key = k, c.customer_id),
         h("button", { class: "btn main", onclick: async e => { const r = await approve([c.customer_id], key, e.target); if (r?.[c.customer_id]) { c.approved = r[c.customer_id]; changed?.(); draw(); } } }, "Approve offer")),
-    callScript(c),
+    callScript(c), customerHistory(c.customer_id),
     h("div", { class: "stack", style: "--gap:10px" }, h("h3", {}, "Their plan"), h("dl", { class: "facts" }, [["Customer ID", c.customer_id], ["Customer for", months(c.tenure)], ["Monthly bill", money(c.monthly, true)], ["Contract", c.details.Contract], ["Internet", c.details.InternetService], ["Tech support", c.details.TechSupport], ["Online security", c.details.OnlineSecurity], ["Pays by", c.details.PaymentMethod]].map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])))));
   draw(); panel.showModal(); panel.scrollTop = 0;
 }
@@ -251,7 +251,7 @@ const offerOptions = (offers, onpick, group) => h("div", {}, h("ul", { class: "o
   return h("li", {}, onpick ? h("label", {}, h("input", { type: "radio", name: "offer-" + group, checked: i === 0, onchange: () => onpick(o.key) }), text) : text);
 })), h("p", { class: "muted small" }, "Estimates come from how similar customers behaved in the past. They are not a promise."));
 
-/* ---------- Customers to call ---------- */
+/* ---------- Customers at risk ---------- */
 async function customersPage() {
   const q = new URLSearchParams(location.search), get = (k, d) => q.get(k) || d;
   const state = { level: get("level", "at_risk"), show: get("show", "any"), search: get("search", ""), sort: get("sort", "loss"), page: +get("page", 1) || 1 };
@@ -289,12 +289,12 @@ async function customersPage() {
   const exportLink = h("a", { class: "btn", download: true, href: "#" }, "Download this list");
   const first = await load();
   if (first && !first.has_data) return h("div", { class: "stack" }, h("h1", {}, "No customers yet"), h("p", { class: "lead" }, "Upload your customer list and the people worth calling will appear here."), h("a", { class: "btn main", href: "/" }, "Upload a list"));
-  return h("div", {}, h("div", { class: "row between" }, h("h1", {}, "Customers to call"), exportLink),
+  return h("div", {}, h("div", { class: "row between" }, h("h1", {}, "Customers at risk"), exportLink),
     h("div", { class: "sheet", style: "margin-top:22px" }, h("div", { class: "tools", style: "margin-top:0" },
       h("div", { class: "find field" }, field("Find a customer", h("input", { type: "search", value: state.search, placeholder: "Name, ID or phone", oninput: e => { clearTimeout(typing); typing = setTimeout(() => set("search")(e), 250); } }))),
       field("Risk", select("level", [["at_risk", "High and medium"], ["high", "High only"], ["medium", "Medium only"], ["low", "Low only"], ["all", "Everyone"]], state.level, set("level"))),
-      field("Offer", select("show", [["any", "Any"], ["new", "Not approved yet"], ["to_call", "Approved, to call"], ["approved", "All approved"]], state.show, set("show"))),
-      field("Show first", select("sort", [["loss", "Most money at stake"], ["risk", "Highest risk"], ["bill", "Biggest bill"], ["newest", "Newest customers"]], state.sort, set("sort")))),
+      field("Show", select("show", [["any", "Any"], ["new", "Not approved yet"], ["to_call", "Approved, to call"], ["approved", "All approved"], ["moved_up", "Newly at risk since last list"]], state.show, set("show"))),
+      field("Sort by", select("sort", [["loss", "Most money at stake"], ["risk", "Highest risk"], ["bill", "Biggest bill"], ["newest", "Newest customers"]], state.sort, set("sort")))),
     body), foot);
 }
 
@@ -309,6 +309,7 @@ async function resultsPage() {
     h("p", { class: "lead", style: "margin-top:12px" }, r.known ? `They pay ${money(c.stayed.yearly)} a year. Their offers cost up to ${money(c.stayed.cost)} a year. Some may have stayed without an offer.` : "After each call, mark whether the customer stayed or left."),
     h("div", { class: "cards two", style: "margin-top:24px" }, chartCard("Where the offers stand", null, 210, () => ({ type: "bar", data: { labels: Object.values(STATUS), datasets: [{ label: "Offers", data: Object.keys(STATUS).map(k => c[k].offers), backgroundColor: [C.c2, C.c3, RISK.LOW, RISK.HIGH], borderRadius: 4, maxBarThickness: 34 }] }, options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } } })),
       chartCard("Yearly bills by outcome", null, 210, () => ({ type: "doughnut", data: { labels: ["Waiting", "Stayed", "Left"], datasets: [{ data: [c.to_call.yearly + c.called.yearly, c.stayed.yearly, c.left.yearly], backgroundColor: [C.c2, RISK.LOW, RISK.HIGH], borderWidth: 2 }] }, options: { cutout: "66%", plugins: { legend: { position: "right" }, tooltip: { callbacks: { label: x => ` ${x.label}: ${money(x.parsed)}` } } } } }))),
+    whatWorks(r),
     h("div", { class: "stats" }, Object.keys(STATUS).map(k => h("div", {}, h("span", { class: "muted" }, STATUS[k]), h("strong", { class: "num" }, n0(c[k].offers))))),
     h("section", { class: "stack sheet" }, h("h2", {}, "Offers"), h("ul", { class: "list" }, list.offers.map(o => h("li", {},
       h("div", {}, h("p", {}, h("strong", {}, o.name || o.customer_id)), o.phone && h("a", { href: "tel:" + o.phone.replace(/[^\d+]/g, "") }, o.phone), h("p", { class: "muted small" }, `Risk was ${pct(o.risk_before)}`)),
@@ -358,7 +359,7 @@ async function adminTeam() {
   const t = await api("/api/admin/team"), out = h("div");
   const form = h("form", { class: "stack", style: "max-width:680px", onsubmit: async e => { e.preventDefault(); try { await api("/api/admin/team", { method: "POST", body: Object.fromEntries(new FormData(form)) }); toast("Team member added"); render(); } catch (err) { out.replaceChildren(errorBox(err)); } } },
     h("h2", {}, "Add someone"), out, h("div", { class: "grid" }, field("Username", h("input", { type: "text", name: "username", required: true, minlength: 2, autocomplete: "off", autocapitalize: "none" })), field("First password", h("input", { type: "password", name: "password", required: true, minlength: 8, autocomplete: "new-password" }), "At least 8 characters."),
-      field("They can", select("role", [["staff", "Use the four main screens"], ["admin", "Do everything, including Admin"]]))), h("div", {}, h("button", { class: "btn main" }, "Add team member")));
+      field("They can", select("role", [["staff", "Use every screen except System"], ["admin", "Do everything"]]))), h("div", {}, h("button", { class: "btn main" }, "Add team member")));
   if (me.testing) return h("div", { class: "stack" }, h("h2", {}, "Login is off for testing"), h("p", { style: "max-width:68ch" }, "Anyone using this computer can open TelcoPulse without an account. To turn login on, stop the server, set TELCOPULSE_LOGIN to on, and start it again. You will then create an admin account and can add your team here."));
   return h("div", {}, h("section", { class: "stack" }, h("h2", {}, "Your team"), table(["Username", "Role", "Added", ""], t.users.map(u => [u.username, u.role === "admin" ? "Admin" : "Staff", when(u.created_at), u.username === me.username ? "You" : confirmButton("Remove", "Press again to remove", async () => { await api(`/api/admin/team/${u.id}`, { method: "DELETE" }); toast("Team member removed"); render(); })]))), h("section", {}, form));
 }

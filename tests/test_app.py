@@ -17,7 +17,7 @@ def send(c, text, name="list.csv", url="/api/upload", **data):
 
 # ---------- Sign-in ----------
 @pytest.mark.parametrize("path", ["/api/overview", "/api/customers", "/api/customers/export", "/api/offers", "/api/offers/export",
-                                  "/api/results", "/api/dashboard", "/api/past-customers", "/api/customer?id=1", "/api/admin/model-checks", "/api/admin/model", "/api/admin/team", "/api/admin/settings", "/api/sample-file"])
+                                  "/api/results", "/api/calls", "/api/customer/history?id=1", "/api/dashboard", "/api/past-customers", "/api/customer?id=1", "/api/admin/model-checks", "/api/admin/model", "/api/admin/team", "/api/admin/settings", "/api/sample-file"])
 def test_nothing_is_visible_without_signing_in(visitor, path):
     assert visitor.get(path).status_code == 401
 
@@ -283,3 +283,127 @@ def test_pages_and_health(visitor):
         r = visitor.get(path)
         assert r.status_code == 200 and "Content-Security-Policy" in r.headers
     assert "https://" not in visitor.get("/").text + visitor.get("/static/app.css").text
+
+
+# ---------- Call queue ----------
+def approve_top(c, n=3):
+    ids = [x["customer_id"] for x in c.get("/api/customers").json()["customers"][:n]]
+    c.post("/api/offers", json={"customer_ids": ids})
+    return ids
+
+
+def queue(c, today="2030-01-10"):
+    return c.get("/api/calls", params={"today": today}).json()
+
+
+def call(c, offer, result, **more):
+    return c.post(f"/api/offers/{offer['id']}/calls", json={"result": result, "attempts_seen": offer["attempts"], **more})
+
+
+def test_queue_puts_promised_call_backs_first(loaded):
+    ids = approve_top(loaded)
+    q = queue(loaded)
+    assert [o["customer_id"] for o in q["ready"]] == ids and q["counts"]["ready"] == 3
+    assert q["ready"][0]["customer"]["reasons"]["up"]
+    assert call(loaded, q["ready"][2], "thinking", call_back_on="2030-01-12", note="Asking her husband").status_code == 200
+    q = queue(loaded)
+    assert (q["counts"]["ready"], q["counts"]["later"], q["counts"]["done_today"]) == (2, 1, 1)
+    q = queue(loaded, "2030-01-12")
+    assert q["ready"][0]["customer_id"] == ids[2] and q["counts"]["call_backs_due"] == 1
+    assert q["ready"][0]["history"][0]["note"] == "Asking her husband"
+
+
+def test_no_answer_keeps_the_customer_to_call(loaded):
+    approve_top(loaded, 1)
+    call(loaded, queue(loaded)["ready"][0], "no_answer", call_back_on="2030-01-11")
+    assert queue(loaded)["counts"]["ready"] == 0
+    o = queue(loaded, "2030-01-11")["ready"][0]
+    assert (o["status"], o["attempts"]) == ("to_call", 1)
+
+
+def test_every_open_offer_is_in_the_queue_or_later(loaded):
+    approve_top(loaded, 3)
+    loaded.patch(f"/api/offers/{queue(loaded)['ready'][0]['id']}", json={"status": "called"})
+    q = queue(loaded)
+    assert (len(q["ready"]), len(q["later"])) == (2, 1)
+
+
+def test_call_results_reach_the_results_page(loaded):
+    approve_top(loaded, 3)
+    a, b, c = queue(loaded)["ready"]
+    call(loaded, a, "stayed")
+    call(loaded, b, "left", left_reason="Price", note="Rival is cheaper")
+    r = loaded.get("/api/results").json()
+    assert r["known"] == 2 and r["left_reasons"] == [{"name": "Price", "customers": 1}]
+    assert sum(o["stayed"] for o in r["by_offer"]) == 1 and sum(o["known"] for o in r["by_offer"]) == 2
+    events = loaded.get("/api/customer/history", params={"id": b["customer_id"]}).json()["events"]
+    assert [e["kind"] for e in events] == ["left", "approved"] and events[0]["note"] == "Price; Rival is cheaper"
+
+
+def test_a_call_can_be_undone(loaded):
+    approve_top(loaded, 1)
+    o = queue(loaded)["ready"][0]
+    event = call(loaded, o, "left", left_reason="Price").json()["event_id"]
+    assert loaded.delete(f"/api/offers/{o['id']}/calls/{event}").status_code == 200
+    again = queue(loaded)["ready"][0]
+    assert (again["status"], again["attempts"], again["left_reason"]) == ("to_call", 0, None)
+    assert loaded.delete(f"/api/offers/{o['id']}/calls/{event}").status_code == 409
+
+
+def test_two_people_cannot_record_the_same_call(loaded):
+    approve_top(loaded, 1)
+    o = queue(loaded)["ready"][0]
+    assert call(loaded, o, "no_answer").status_code == 200
+    assert call(loaded, o, "no_answer").status_code == 409
+    o = queue(loaded)["ready"][0]
+    call(loaded, o, "stayed")
+    assert loaded.post(f"/api/offers/{o['id']}/calls", json={"result": "left"}).status_code == 409
+
+
+@pytest.mark.parametrize("body", [{"result": "thinking"}, {"result": "maybe"}, {"result": "left", "left_reason": "Nope"},
+                                  {"result": "no_answer", "call_back_on": "soon"}])
+def test_bad_call_results_are_refused(loaded, body):
+    approve_top(loaded, 1)
+    assert loaded.post(f"/api/offers/{queue(loaded)['ready'][0]['id']}/calls", json=body).status_code == 422
+
+
+def test_queue_needs_sign_in(visitor):
+    assert visitor.get("/api/calls").status_code == 401 and visitor.get("/api/changes").status_code == 401
+    assert visitor.post("/api/offers/1/calls", json={"result": "stayed"}).status_code == 401
+
+
+# ---------- What changed between two lists ----------
+HEAD = "customerID,tenure,MonthlyCharges,Contract,InternetService\n"
+SAFE, RISKY = "70,20,Two year,No\n", "1,99,Month-to-month,Fiber optic\n"
+
+
+def test_changes_between_two_lists(loaded):
+    assert loaded.get("/api/changes").json() == {"available": False, "why": "sample"}
+    send(loaded, HEAD + "A," + SAFE + "B," + RISKY + "C," + RISKY + "D," + SAFE, "January.csv")
+    assert loaded.get("/api/changes").json()["why"] == "first_list"
+    loaded.post("/api/upload/sample")  # Looking at the sample in between does not break the comparison.
+    send(loaded, HEAD + "A," + RISKY + "B," + SAFE + "D," + SAFE + "E," + SAFE, "February.csv")
+    x = loaded.get("/api/changes").json()
+    assert (x["moved_up"], x["moved_down"], x["joined"], x["gone"], x["gone_flagged"]) == (1, 1, 1, 1, 1)
+    assert x["previous_file"] == "January.csv" and x["gone_yearly"] == 99 * 12
+    assert [c["customer_id"] for c in loaded.get("/api/customers?show=moved_up").json()["customers"]] == ["A"]
+    assert loaded.get("/api/customers/export?show=moved_up").text.count("\n") == 2
+
+
+def test_lists_without_ids_are_not_compared(loaded):
+    for name in ("January.csv", "February.csv"):
+        send(loaded, HEAD.replace("customerID,", "") + SAFE + RISKY, name)
+    assert loaded.get("/api/changes").json()["why"] == "no_shared_ids"
+    assert loaded.get("/api/customers?show=moved_up").json()["total"] == 0
+
+
+def test_an_older_database_is_upgraded(loaded):
+    """People who used an earlier version keep their offers."""
+    from src import store
+    approve_top(loaded, 2)
+    with store.db() as con:
+        con.executescript("DROP TABLE offer_events; DROP TABLE scores; ALTER TABLE offers DROP COLUMN attempts; "
+                          "ALTER TABLE offers DROP COLUMN call_back_on; ALTER TABLE offers DROP COLUMN left_reason;")
+    store.init()
+    q = queue(loaded)
+    assert q["counts"]["ready"] == 2 and call(loaded, q["ready"][0], "stayed").status_code == 200

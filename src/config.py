@@ -24,3 +24,4 @@ CONTRACTS = ["Month-to-month", "One year", "Two year"]
 INTERNET = ["Fiber optic", "DSL", "No"]
 ADDON = ["Yes", "No", "No internet service"]
 PAYMENTS = ["Electronic check", "Mailed check", "Bank transfer (automatic)", "Credit card (automatic)"]
+SAMPLE_NAME = "Sample customers.csv"

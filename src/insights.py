@@ -74,6 +74,38 @@ def dashboard(batch_id, chosen):
     }
 
 
+def previous_list(con, batch):
+    """The list before this one, if the two can be compared. Otherwise the reason why not."""
+    if batch["filename"] == config.SAMPLE_NAME:
+        return None, "sample"
+    prev = con.execute("SELECT MAX(batch_id) FROM scores WHERE batch_id<?", (batch["id"],)).fetchone()[0]
+    if prev is None:
+        return None, "first_list"
+    # Lists without customer IDs are numbered by row, and row numbers do not follow a person from month to month.
+    named = con.execute("SELECT COUNT(*) FROM scores a JOIN scores b ON b.customer_id=a.customer_id AND b.batch_id=? "
+                        "WHERE a.batch_id=? AND a.customer_id NOT GLOB 'Row [0-9]*'", (prev, batch["id"])).fetchone()[0]
+    return (prev, None) if named else (None, "no_shared_ids")
+
+
+def changes(con, batch):
+    """What is different from the previous list. People who are gone may have left, or were just not in the file."""
+    prev, why = previous_list(con, batch)
+    if prev is None:
+        return {"available": False, "why": why}
+    before = con.execute("SELECT filename, created_at FROM batches WHERE id=?", (prev,)).fetchone()
+    both = "FROM scores n JOIN scores p ON p.customer_id=n.customer_id AND p.batch_id=:prev WHERE n.batch_id=:now"
+    gone = "FROM scores p WHERE p.batch_id=:prev AND NOT EXISTS (SELECT 1 FROM scores n WHERE n.batch_id=:now AND n.customer_id=p.customer_id)"
+    q = {"prev": prev, "now": batch["id"]}
+    one = lambda sql: con.execute(sql, q).fetchone()  # noqa: E731
+    g = one(f"SELECT COUNT(*), COALESCE(SUM(p.level<>'LOW'),0), COALESCE(SUM(p.yearly),0) {gone}")
+    return {"available": True, "previous_file": before["filename"], "previous_at": before["created_at"],
+            "moved_up": one(f"SELECT COUNT(*) {both} AND p.level='LOW' AND n.level<>'LOW'")[0],
+            "moved_down": one(f"SELECT COUNT(*) {both} AND p.level<>'LOW' AND n.level='LOW'")[0],
+            "joined": one("SELECT COUNT(*) FROM scores n WHERE n.batch_id=:now AND NOT EXISTS "
+                          "(SELECT 1 FROM scores p WHERE p.batch_id=:prev AND p.customer_id=n.customer_id)")[0],
+            "gone": g[0], "gone_flagged": g[1], "gone_yearly": round(g[2], 2)}
+
+
 def plan(batch_id, busy, calls, budget, acceptance, call_cost):
     """Who to call for the most value. `busy` holds customers who already have an offer."""
     from src import planner

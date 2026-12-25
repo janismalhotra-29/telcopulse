@@ -24,10 +24,21 @@ CREATE TABLE IF NOT EXISTS offers(id INTEGER PRIMARY KEY, customer_id TEXT NOT N
   risk_before REAL, risk_after REAL, yearly REAL, yearly_cost REAL, status TEXT NOT NULL, created_by TEXT, created_at TEXT, updated_at TEXT);
 CREATE INDEX IF NOT EXISTS offers_customer ON offers(customer_id);
 CREATE UNIQUE INDEX IF NOT EXISTS offers_open ON offers(customer_id) WHERE status IN ('to_call','called');
+CREATE TABLE IF NOT EXISTS offer_events(id INTEGER PRIMARY KEY, offer_id INTEGER NOT NULL REFERENCES offers(id) ON DELETE CASCADE, customer_id TEXT NOT NULL,
+  kind TEXT NOT NULL, note TEXT, call_back_on TEXT, created_by TEXT, created_at TEXT NOT NULL, before TEXT);
+CREATE INDEX IF NOT EXISTS events_customer ON offer_events(customer_id);
+CREATE INDEX IF NOT EXISTS events_offer ON offer_events(offer_id);
+CREATE TABLE IF NOT EXISTS scores(batch_id INTEGER NOT NULL REFERENCES batches(id) ON DELETE CASCADE, customer_id TEXT NOT NULL,
+  prob REAL, level TEXT, yearly REAL, PRIMARY KEY(batch_id, customer_id));
 """
+# Columns added after the first version. They are added to databases that already exist.
+NEW_COLUMNS = {"attempts": "INTEGER NOT NULL DEFAULT 0", "call_back_on": "TEXT", "left_reason": "TEXT"}
 # One row of totals per uploaded list. The totals stay after the customer details of older lists are removed.
 STATS = """INSERT OR IGNORE INTO batch_stats SELECT batch_id, COUNT(*), SUM(level<>'LOW'), SUM(level='HIGH'), SUM(yearly),
   SUM(CASE WHEN level<>'LOW' THEN expected_loss ELSE 0 END), AVG(prob) FROM customers GROUP BY batch_id"""
+# The risk of each customer in your own lists, so two lists can be compared. The sample list is not kept.
+SCORES = """INSERT OR IGNORE INTO scores SELECT c.batch_id, c.customer_id, c.prob, c.level, c.yearly FROM customers c
+  JOIN batches b ON b.id=c.batch_id WHERE b.filename<>?"""
 STATUSES = ("to_call", "called", "stayed", "left")
 
 
@@ -51,7 +62,12 @@ def init():
     os.makedirs(os.path.dirname(os.path.abspath(config.DB_PATH)), exist_ok=True)
     with db() as con:
         con.executescript(SCHEMA)
+        have = {r["name"] for r in con.execute("PRAGMA table_info(offers)")}
+        for name, kind in NEW_COLUMNS.items():
+            if name not in have:
+                con.execute(f"ALTER TABLE offers ADD COLUMN {name} {kind}")
         con.execute(STATS)
+        con.execute(SCORES, (config.SAMPLE_NAME,))
 
 
 DEFAULT_SETTINGS = {"currency": "$", "units_per_usd": 1.0, "discount_1yr": 10.0, "discount_2yr": 15.0,
@@ -83,6 +99,8 @@ def save_batch(filename, user, rows_in_file, notes, drift, records):
                           r["prob"], r["level"], r["yearly"], r["expected_loss"], json.dumps(r["reasons"]), json.dumps(r["offers"]))
                          for r in records])
         con.execute(STATS)
+        con.execute(SCORES, (config.SAMPLE_NAME,))
+        con.execute("DELETE FROM scores WHERE batch_id NOT IN (SELECT DISTINCT batch_id FROM scores ORDER BY batch_id DESC LIMIT 2)")
         # Only the newest file is shown. Older customer details are removed, approved offers are kept.
         con.execute("DELETE FROM customers WHERE batch_id<>?", (bid,))
     return bid

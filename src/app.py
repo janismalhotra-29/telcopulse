@@ -11,6 +11,7 @@ import sqlite3
 import threading
 import time
 from contextlib import asynccontextmanager
+from datetime import date, datetime, timezone
 from typing import Literal, Optional
 
 import pandas as pd
@@ -19,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from src import auth, config, insights, service, store
+from src import auth, calls, config, insights, service, store
 from src.drift import detect_drift
 from src.explain import global_importance
 from src.ingest import FIELDS, FileProblem, NeedsMapping, prepare, read_table, scale_free
@@ -31,7 +32,7 @@ STARTED = time.time()
 METRICS = {"predictions": 0, "seconds": 0.0, "failed": 0}
 STATIC = os.path.join(config.BASE_DIR, "src", "static")
 _retrain_lock = threading.Lock()
-SAMPLE_NAME = "Sample customers.csv"
+SAMPLE_NAME = config.SAMPLE_NAME
 
 
 @asynccontextmanager
@@ -70,6 +71,11 @@ async def file_problem(_request, exc):
     return JSONResponse({"detail": str(exc)}, status_code=422)
 
 
+@app.exception_handler(calls.Conflict)
+async def call_conflict(_request, exc):
+    return JSONResponse({"detail": str(exc)}, status_code=409)
+
+
 @app.exception_handler(NeedsMapping)
 async def needs_mapping(_request, exc):
     fields = {k: {"label": v[0], "required": v[1]} for k, v in FIELDS.items()}
@@ -82,7 +88,7 @@ def page():
     return FileResponse(os.path.join(config.BASE_DIR, "src", "templates", "index.html"), headers={"Cache-Control": "no-cache"})
 
 
-for _path in ("/", "/customers", "/planner", "/check", "/analytics", "/results", "/report", "/model", "/monitoring", "/admin"):
+for _path in ("/", "/customers", "/calls", "/planner", "/check", "/analytics", "/results", "/report", "/model", "/monitoring", "/admin"):
     app.add_api_route(_path, page, include_in_schema=False)
 
 
@@ -303,7 +309,7 @@ def past_customers(_user=Depends(auth.staff)):
 SORTS = {"loss": "expected_loss DESC", "risk": "prob DESC", "bill": "monthly DESC", "newest": "tenure ASC, prob DESC"}
 
 
-def customer_filter(level, search, show):
+def customer_filter(level, search, show, previous=None):
     where, args = ["batch_id=?"], []
     if level == "at_risk":
         where.append("level<>'LOW'")
@@ -321,11 +327,14 @@ def customer_filter(level, search, show):
         where.append(has.format(" AND o.status='to_call'"))
     elif show == "approved":
         where.append(has.format(""))
+    elif show == "moved_up":
+        where.append("level<>'LOW' AND EXISTS (SELECT 1 FROM scores s WHERE s.batch_id=? AND s.customer_id=c.customer_id AND s.level='LOW')")
+        args.append(previous)
     return " AND ".join(where), args
 
 
 Level = Literal["at_risk", "high", "medium", "low", "all"]
-Show = Literal["any", "new", "to_call", "approved"]
+Show = Literal["any", "new", "to_call", "approved", "moved_up"]
 
 
 @app.get("/api/customers", include_in_schema=False)
@@ -336,7 +345,7 @@ def customers(level: Level = "at_risk", show: Show = "any", search: str = Query(
         b = store.latest_batch(con)
         if not b:
             return {"has_data": False, "total": 0, "customers": [], "page": 1, "pages": 1}
-        where, args = customer_filter(level, search.strip(), show)
+        where, args = customer_filter(level, search.strip(), show, show == "moved_up" and insights.previous_list(con, b)[0])
         args = [b["id"], *args]
         total = con.execute(f"SELECT COUNT(*) FROM customers c WHERE {where}", args).fetchone()[0]
         rows = con.execute(f"SELECT * FROM customers c WHERE {where} ORDER BY {SORTS[sort]}, customer_id LIMIT ? OFFSET ?",
@@ -360,13 +369,26 @@ def csv_response(headers, rows, filename):
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
+@app.get("/api/changes", include_in_schema=False)
+def list_changes(_user=Depends(auth.staff)):
+    with db() as con:
+        b = store.latest_batch(con)
+        return insights.changes(con, b) if b else {"available": False, "why": "no_list"}
+
+
+@app.get("/api/customer/history", include_in_schema=False)
+def customer_history(id: str = Query(max_length=200), _user=Depends(auth.staff)):
+    with db() as con:
+        return {"events": calls.history(con, [id]).get(id, [])}
+
+
 @app.get("/api/customers/export", include_in_schema=False)
 def export_customers(level: Level = "at_risk", show: Show = "any", search: str = Query("", max_length=100), _user=Depends(auth.staff)):
     with db() as con:
         b = store.latest_batch(con)
         if not b:
             raise HTTPException(404, "Upload a customer file first.")
-        where, args = customer_filter(level, search.strip(), show)
+        where, args = customer_filter(level, search.strip(), show, show == "moved_up" and insights.previous_list(con, b)[0])
         rows = con.execute(f"SELECT * FROM customers c WHERE {where} ORDER BY expected_loss DESC", [b["id"], *args]).fetchall()
     out = []
     for r in rows:
@@ -413,6 +435,7 @@ def approve_offers(con, ids, offer_key, username):
                         "VALUES(?,?,?,?,?,?,?,?,?,'to_call',?,?,?)",
                         (cid, r["name"], r["phone"], offer["title"], offer["detail"], r["prob"], offer["risk_after"], r["yearly"],
                          offer["yearly_cost"], username, t, t))
+            calls.add_event(con, con.execute("SELECT * FROM offers WHERE id=last_insert_rowid()").fetchone(), "approved", username)
             approved += 1
         except sqlite3.IntegrityError:
             skipped += 1
@@ -453,15 +476,18 @@ def approve_plan(body: Plan, user=Depends(auth.staff)):
 
 
 @app.patch("/api/offers/{offer_id}", include_in_schema=False)
-def set_status(offer_id: int, body: StatusChange, _user=Depends(auth.staff)):
+def set_status(offer_id: int, body: StatusChange, user=Depends(auth.staff)):
     with db() as con:
         try:
-            done = con.execute("UPDATE offers SET status=?, updated_at=? WHERE id=?", (body.status, store.now(), offer_id)).rowcount
+            done = con.execute("UPDATE offers SET status=?, call_back_on=NULL, left_reason=CASE WHEN ?='left' THEN left_reason END, updated_at=? WHERE id=?",
+                               (body.status, body.status, store.now(), offer_id)).rowcount
         except sqlite3.IntegrityError:
             raise HTTPException(409, "This customer already has another open offer.") from None
         if not done:
             raise HTTPException(404, "This offer no longer exists.")
-        return dict(con.execute("SELECT * FROM offers WHERE id=?", (offer_id,)).fetchone())
+        offer = dict(con.execute("SELECT * FROM offers WHERE id=?", (offer_id,)).fetchone())
+        calls.add_event(con, offer, "set_" + body.status, user["username"])
+        return offer
 
 
 @app.delete("/api/offers/{offer_id}", include_in_schema=False)
@@ -469,6 +495,55 @@ def cancel(offer_id: int, _user=Depends(auth.staff)):
     with db() as con:
         if not con.execute("DELETE FROM offers WHERE id=? AND status='to_call'", (offer_id,)).rowcount:
             raise HTTPException(409, "This customer has already been called, so the offer can't be undone.")
+    return {"ok": True}
+
+
+# ---------- Call queue ----------
+class CallResult(BaseModel):
+    result: Literal["stayed", "left", "thinking", "no_answer"]
+    note: str = Field("", max_length=500)
+    call_back_on: Optional[date] = None
+    left_reason: Optional[Literal[calls.LEFT_REASONS]] = None
+    attempts_seen: Optional[int] = Field(None, description="Stops two people from recording the same call")
+
+
+@app.get("/api/calls", include_in_schema=False)
+def call_queue(today: Optional[date] = None, since: Optional[datetime] = None, size: int = Query(50, ge=0, le=200), _user=Depends(auth.staff)):
+    """Offers to call now and later. The browser sends its own date, because the server may be in another time zone."""
+    today = (today or date.today()).isoformat()
+    since = (since or datetime.now().replace(hour=0, minute=0, second=0)).astimezone(timezone.utc).isoformat(timespec="seconds")
+    with db() as con:
+        out = {"counts": calls.counts(con, today, since), "left_reasons": calls.LEFT_REASONS}
+        if not size:
+            return out
+        ready, later = calls.queue(con, today, size)
+        ids = [o["customer_id"] for o in ready + later]
+        b, people, past = store.latest_batch(con), {}, calls.history(con, ids)
+        for i in range(0, len(ids) if b else 0, 500):
+            part = ids[i:i + 500]
+            for r in con.execute(f"SELECT * FROM customers WHERE batch_id=? AND customer_id IN ({','.join('?' * len(part))})", [b["id"], *part]):
+                people[r["customer_id"]] = customer_view(r, {})
+    for o in ready + later:
+        o["customer"], o["history"] = people.get(o["customer_id"]), past.get(o["customer_id"], [])
+    return {**out, "ready": ready, "later": later}
+
+
+@app.post("/api/offers/{offer_id}/calls", include_in_schema=False)
+def record_call(offer_id: int, body: CallResult, user=Depends(auth.staff)):
+    if body.result == "thinking" and not body.call_back_on:
+        raise HTTPException(422, "Choose a day to call back.")
+    with db() as con:
+        event = calls.record(con, offer_id, body.result, user["username"], body.note.strip(), body.call_back_on and body.call_back_on.isoformat(),
+                             body.left_reason, body.attempts_seen)
+        if event is None:
+            raise HTTPException(404, "This offer no longer exists.")
+    return {"event_id": event}
+
+
+@app.delete("/api/offers/{offer_id}/calls/{event_id}", include_in_schema=False)
+def undo_call(offer_id: int, event_id: int, _user=Depends(auth.staff)):
+    with db() as con:
+        calls.undo(con, offer_id, event_id)
     return {"ok": True}
 
 
@@ -488,9 +563,10 @@ def export_offers(_user=Depends(auth.staff)):
     names = {"to_call": "To call", "called": "Called", "stayed": "Stayed", "left": "Left"}
     with db() as con:
         rows = con.execute("SELECT * FROM offers ORDER BY id DESC").fetchall()
-    return csv_response(["Customer ID", "Name", "Phone", "Offer", "Status", "Yearly bill", "Approved by", "Approved on", "Last change"],
+    return csv_response(["Customer ID", "Name", "Phone", "Offer", "Status", "Yearly bill", "Approved by", "Approved on", "Last change",
+                         "Calls made", "Call back on", "Reason for leaving"],
                         [[r["customer_id"], r["name"], r["phone"], r["title"], names[r["status"]], r["yearly"], r["created_by"],
-                          r["created_at"], r["updated_at"]] for r in rows], "offers.csv")
+                          r["created_at"], r["updated_at"], r["attempts"], r["call_back_on"], r["left_reason"]] for r in rows], "offers.csv")
 
 
 @app.get("/api/results", include_in_schema=False)
@@ -499,9 +575,10 @@ def results(_user=Depends(auth.staff)):
     with db() as con:
         for r in con.execute("SELECT status, COUNT(*) n, SUM(yearly) y, SUM(yearly_cost) c FROM offers GROUP BY status"):
             counts[r["status"]] = {"offers": r["n"], "yearly": round(r["y"], 2), "cost": round(r["c"], 2)}
+        works = calls.what_works(con)
     total = sum(v["offers"] for v in counts.values())
     known = counts["stayed"]["offers"] + counts["left"]["offers"]
-    return {"total": total, "counts": counts, "known": known,
+    return {"total": total, "counts": counts, "known": known, **works,
             "stay_rate": round(counts["stayed"]["offers"] / known, 4) if known else None}
 
 

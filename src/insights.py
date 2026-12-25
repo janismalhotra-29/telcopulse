@@ -34,6 +34,12 @@ def _table(batch_id):
         return _cache["df"]
 
 
+def forget():
+    """Read the list again, after an upload or after a customer was erased."""
+    with _lock:
+        _cache.clear()
+
+
 def dashboard(batch_id, chosen):
     """Totals for the chosen customers. Each graph ignores its own filter, so its other bars stay clickable."""
     df = _table(batch_id)

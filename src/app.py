@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import sqlite3
+import tempfile
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -19,6 +20,7 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request,
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
 
 from src import auth, calls, config, demo, insights, service, store
 from src.drift import detect_drift
@@ -207,6 +209,7 @@ def upload(file: UploadFile = File(...), mapping: str = Form(""), user=Depends(a
     records = score_timed(clean)
     drift = detect_drift(scale_free(clean, get_settings()["units_per_usd"]), service.model()["baseline"])
     store.save_batch(os.path.basename(file.filename or "customers"), user["username"], len(df), notes, drift, records)
+    insights.forget()
     return overview(user)
 
 
@@ -736,6 +739,36 @@ def read_settings(_user=Depends(auth.admin)):
 def write_settings(body: Settings, _user=Depends(auth.admin)):
     store.save_settings(body.model_dump())
     return get_settings()
+
+
+# ---------- Data ----------
+@app.get("/api/admin/data", include_in_schema=False)
+def data_summary(_user=Depends(auth.admin)):
+    return store.summary()
+
+
+@app.get("/api/admin/backup", include_in_schema=False)
+def download_backup(_user=Depends(auth.admin)):
+    if demo.on():
+        raise HTTPException(403, "Backups are turned off in the public demo.")
+    handle, path = tempfile.mkstemp(suffix=".db")
+    os.close(handle)
+    try:
+        store.backup(path)
+    except Exception:
+        os.remove(path)
+        raise
+    return FileResponse(path, media_type="application/octet-stream", filename=f"telcopulse-backup-{date.today()}.db",
+                        background=BackgroundTask(os.remove, path))
+
+
+@app.delete("/api/customer", include_in_schema=False)
+def erase_customer(id: str = Query(max_length=200), user=Depends(auth.admin)):
+    if not store.delete_customer(id):
+        raise HTTPException(404, "There is no data about this customer.")
+    insights.forget()
+    log.info("%s erased one customer's data", user["username"])
+    return {"ok": True}
 
 
 @app.get("/api/admin/team", include_in_schema=False)

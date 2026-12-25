@@ -101,6 +101,28 @@ The first three are nearly tied. LightGBM is ahead by a very small margin.
 
 **Limits.** The data is one public sample with bills in US dollars. A company should train on its own customers (Settings, Training) before relying on the results.
 
+## The database
+
+One SQLite file, `data/telcopulse.db`. It is created on the first start, and databases from older versions are upgraded on start. SQLite needs no setup and suits one server and a small team. For several servers at once, move `src/store.py` to PostgreSQL.
+
+```mermaid
+erDiagram
+  batches ||--o{ customers : "current list"
+  batches ||--|| batch_stats : "totals, kept"
+  batches ||--o{ scores : "risk in the last two lists"
+  offers ||--o{ offer_events : "calls and notes"
+  users ||--o{ sessions : "signed in"
+  customers { text customer_id  real prob  text level  json reasons  json offers }
+  offers { text customer_id  text status  int attempts  text call_back_on  text left_reason }
+  offer_events { text kind  text note  text created_by  text created_at }
+```
+
+`customer_id` links customers, scores and offers. It is not a foreign key, because offers stay after a customer drops off the newest list. `api_keys` and `settings` stand alone.
+
+**Back up and restore.** Settings, Data downloads a full copy while the app is running. To restore, stop the app and replace `data/telcopulse.db` with the copy.
+
+**Erase a customer.** Settings, Data removes one person's details, risk, offers and notes for good. Backups you made earlier still contain them.
+
 ## Commands
 
 ```bash
@@ -108,7 +130,7 @@ python -m src.train                       # train again and rebuild the sample f
 python -m src.benchmark                   # compare the algorithms only
 python -m src.drift --data list.csv       # compare a file with the training customers
 python -m src.retrain --data labelled.csv # train on new data, keep it only if better
-pytest tests/                             # 133 tests, using a temporary database
+pytest tests/                             # 142 tests, using a temporary database
 mlflow ui --backend-store-uri sqlite:///mlflow.db
 ```
 

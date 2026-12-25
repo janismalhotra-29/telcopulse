@@ -93,7 +93,7 @@ function drawBar(waiting) {
 }
 function openUpload() {
   panel.replaceChildren(h("div", { class: "panel stack", style: "--gap:24px" }, h("div", { class: "row between" }, h("h2", { id: "panel-title" }, "Upload customers"), h("button", { class: "btn slim", onclick: () => panel.close() }, "Close")),
-    uploader(() => { panel.close(); toast("Your customer list is ready"); go("/"); }), columnsHelp()));
+    uploader(d => { panel.close(); go("/"); uploadSummary(d); }), columnsHelp()));
   panel.showModal();
 }
 let champion = null;
@@ -144,6 +144,15 @@ async function start() {
 }
 
 /* ---------- Uploading ---------- */
+/* Says what was left out or assumed. A clean file only gets a short message. */
+function uploadSummary(d) {
+  const kinds = { skipped: "Left out", assumed: "Filled in for you", warning: "Please check" };
+  if (!d.notes.length) return toast(`${plural(d.customers, "customer")} ready`);
+  panel.replaceChildren(h("div", { class: "panel stack", style: "--gap:24px" }, h("h2", { id: "panel-title" }, d.customers === d.rows_in_file ? `All ${plural(d.customers, "customer")} are ready` : `${n0(d.customers)} of ${plural(d.rows_in_file, "row")} are ready`),
+    Object.entries(kinds).map(([k, title]) => { const some = d.notes.filter(n => n.type === k); return some.length > 0 && h("div", { class: "stack", style: "--gap:8px" }, h("h3", {}, title), h("ul", { class: "why" }, some.map(n => h("li", {}, n.count ? `${plural(n.count, "row")} ${n.count === 1 ? n.text.replace(/^have /, "has ").replace(/^are /, "is ").replace(/^repeat /, "repeats ") : n.text}.` : n.text)))); }),
+    d.notes.some(n => n.type === "skipped") && h("p", { class: "muted" }, "Fix these rows in your file and upload it again to include them."), h("button", { class: "btn main", onclick: () => panel.close() }, "See the dashboard")));
+  panel.showModal();
+}
 function uploader(done) {
   const box = h("div", { class: "drop" });
   const input = h("input", { type: "file", accept: ".csv,.xlsx", hidden: true, onchange: () => input.files[0] && send(input.files[0]) });
@@ -319,7 +328,7 @@ async function resultsPage() {
 }
 
 /* ---------- Admin ---------- */
-const TABS = { train: ["Training", adminTrain], settings: ["Offers and currency", adminSettings], team: ["Team", adminTeam], connect: ["Connect a system", adminConnect] };
+const TABS = { train: ["Training", adminTrain], settings: ["Offers and currency", adminSettings], team: ["Team", adminTeam], connect: ["Connect a system", adminConnect], data: ["Data", adminData] };
 async function adminPage() {
   if (me.role !== "admin") return h("div", { class: "stack" }, h("h1", {}, "Admins only"), h("p", { class: "lead" }, "Ask an admin if you need something changed here."), h("a", { class: "btn main", href: "/" }, "Go to Home"));
   const tab = TABS[new URLSearchParams(location.search).get("tab")] ? new URLSearchParams(location.search).get("tab") : "train";
@@ -362,6 +371,19 @@ async function adminTeam() {
       field("They can", select("role", [["staff", "Use every screen except System"], ["admin", "Do everything"]]))), h("div", {}, h("button", { class: "btn main" }, "Add team member")));
   if (me.testing) return h("div", { class: "stack" }, h("h2", {}, "Login is off for testing"), h("p", { style: "max-width:68ch" }, "Anyone using this computer can open TelcoPulse without an account. To turn login on, stop the server, set TELCOPULSE_LOGIN to on, and start it again. You will then create an admin account and can add your team here."));
   return h("div", {}, h("section", { class: "stack" }, h("h2", {}, "Your team"), table(["Username", "Role", "Added", ""], t.users.map(u => [u.username, u.role === "admin" ? "Admin" : "Staff", when(u.created_at), u.username === me.username ? "You" : confirmButton("Remove", "Press again to remove", async () => { await api(`/api/admin/team/${u.id}`, { method: "DELETE" }); toast("Team member removed"); render(); })]))), h("section", {}, form));
+}
+const fileSize = b => b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(1)} MB`;
+async function adminData() {
+  const d = await api("/api/admin/data"), id = h("input", { type: "text", required: true, autocomplete: "off" }), out = h("div");
+  const erase = confirmButton("Erase this customer", "Press again to erase for good", async () => {
+    if (!id.value.trim()) { out.replaceChildren(errorBox(new Error("Type a customer ID first."))); return; }
+    try { await api("/api/customer?" + new URLSearchParams({ id: id.value.trim() }), { method: "DELETE" }); out.replaceChildren(h("p", { class: "good-note", role: "status" }, `Everything about ${id.value.trim()} is erased.`)); id.value = ""; refreshWaiting(); } catch (e) { out.replaceChildren(errorBox(e)); }
+  });
+  return h("div", {}, h("section", { class: "stack" }, h("h2", {}, "What is stored"),
+      h("dl", { class: "facts" }, [["Customers in the current list", n0(d.customers)], ["Offers", n0(d.offers)], ["Calls, notes and changes", n0(d.events)], ["Lists uploaded", n0(d.lists)], ["Database size", fileSize(d.size)]].map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+      h("p", { style: "max-width:68ch" }, "The backup holds customer details and team accounts, so keep it somewhere safe."), me.demo ? h("p", { class: "muted" }, "Backups are turned off in the public demo.") : h("a", { class: "btn main", href: "/api/admin/backup", download: true }, "Download a backup")),
+    h("section", { class: "stack" }, h("h2", {}, "Uploaded lists"), table(["Date", "File", "Customers", "At risk", "Uploaded by"], d.recent_lists.map(x => [when(x.created_at), x.filename, n0(x.customers || 0), n0(x.at_risk || 0), x.created_by]))),
+    h("section", { class: "stack", style: "max-width:680px" }, h("h2", {}, "Erase a customer"), h("p", {}, "Use this when someone asks you to delete their data. Their details, risk, offers and call notes are removed and can't be brought back. Take them out of your next file too, or they will return when you upload it."), field("Customer ID", id), out, erase));
 }
 async function adminConnect() {
   const t = await api("/api/admin/team"), out = h("div");

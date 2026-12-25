@@ -1,0 +1,21 @@
+customerID,name,phone,tenure,MonthlyCharges,Contract,InternetService,TechSupport,OnlineSecurity,PaymentMethod
+TP-1661,Shreya Dutta,+91 00000 00661,66,$91.7,Two year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1662,Nikhil Gupta,+91 00000 00662,25,40.65,monthly,DSL,No,Yes,Credit card (automatic)
+TP-1663,Deepa Desai,+91 00000 00663,9,74.85,Month-to-month,Fibre,No,Yes,Electronic check
+TP-1664,Rahul Bansal,+91 00000 00664,,66.05,One year,DSL,Yes,Yes,Credit card (automatic)
+TP-1665,Sanjay Kulkarni,+91 00000 00665,72,113.65,Two year,Fiber optic,Yes,Yes,Credit card (automatic)
+TP-1666,Manish Dutta,+91 00000 00666,13,-40,Month-to-month,DSL,No,No,Bank transfer (automatic)
+TP-1667,Isha Reddy,+91 00000 00667,63,50.65,Two year,DSL,No,Yes,Bank transfer (automatic)
+TP-1668,Tara Sinha,+91 00000 00668,15,51.55,Lifetime plan,DSL,No,No,Electronic check
+TP-1669,Pooja Gupta,+91 00000 00669,12,45.4,Month-to-month,DSL,No,No,Bank transfer (automatic)
+TP-1669,Akash Mishra,+91 00000 00670,5,80.6,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1671,Naina Mehta,+91 00000 00671,69,75.75,Two year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1672,Mohit Bhatt,+91 00000 00672,1,70.25,Month-to-month,Satellite,No,No,Electronic check
+TP-1673,Karan Chauhan,+91 00000 00673,42,105.2,One year,Fiber optic,maybe,Yes,Bank transfer (automatic)
+TP-1674,=1+1,+91 00000 00674,55,44.85,Month-to-month,DSL,No,Yes,Electronic check
+TP-1675,Shreya Kulkarni,+91 00000 00675,11,89.2,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1676,Sanjay Shah,+91 00000 00676,3,71.1,Two year,DSL,Yes,Yes,Mailed check
+TP-1677,Isha Bansal,+91 00000 00677,26,38.85,Month-to-month,DSL,Yes,Yes,Credit card (automatic)
+TP-1678,Simran Nair,+91 00000 00678,21,68.65,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1679,Manish Singh,+91 00000 00679,7,73.85,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1680,Yash Singh,+91 00000 00680,40,36.0,One year,DSL,Yes,No,Credit card (automatic)

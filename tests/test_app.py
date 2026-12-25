@@ -458,3 +458,43 @@ def test_demo_removes_the_oldest_visitor(demo_site, monkeypatch):
 
 def test_demo_is_off_by_default(visitor):
     assert visitor.get("/api/me").json()["state"] == "setup"
+
+
+# ---------- Data ----------
+def test_backup_is_a_complete_copy_without_sessions(loaded, tmp_path):
+    import sqlite3
+    approve_top(loaded, 2)
+    r = loaded.get("/api/admin/backup")
+    assert r.status_code == 200 and "telcopulse-backup-" in r.headers["content-disposition"]
+    (tmp_path / "b.db").write_bytes(r.content)
+    con = sqlite3.connect(tmp_path / "b.db")
+    count = lambda t: con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]  # noqa: E731
+    assert (count("customers"), count("offers"), count("users"), count("sessions")) == (1409, 2, 1, 0)
+    assert con.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    con.close()
+    assert loaded.get("/api/overview").status_code == 200  # Still signed in.
+
+
+def test_erasing_a_customer_removes_every_trace(admin):
+    from src import config
+    send(admin, "customerID,name,tenure,MonthlyCharges,Contract,InternetService\nA9,Zebediah Unique,1,99,monthly,fiber\nB1,Other,70,20,2 years,no\n")
+    approve_top(admin, 1)
+    call(admin, queue(admin)["ready"][0], "stayed", note="Secretnote")
+    admin.get("/api/dashboard")
+    assert admin.delete("/api/customer", params={"id": "A9"}).status_code == 200
+    assert admin.get("/api/dashboard").json()["customers"] == 1 and admin.get("/api/results").json()["total"] == 0
+    raw = open(config.DB_PATH, "rb").read()
+    assert b"Zebediah" not in raw and b"Secretnote" not in raw
+    assert admin.delete("/api/customer", params={"id": "A9"}).status_code == 404
+    assert admin.delete("/api/customer", params={"id": "B1"}).status_code == 200
+    assert admin.get("/api/dashboard").json() == {"has_data": False}
+
+
+def test_only_admins_reach_the_data(visitor, demo_site):
+    demo_site.get("/api/me")
+    assert demo_site.get("/api/admin/backup").status_code == 403 and demo_site.delete("/api/customer?id=1").status_code == 403
+
+
+def test_data_page_needs_sign_in(visitor):
+    assert visitor.get("/api/admin/backup").status_code == 401 and visitor.get("/api/admin/data").status_code == 401
+    assert visitor.delete("/api/customer?id=1").status_code == 401

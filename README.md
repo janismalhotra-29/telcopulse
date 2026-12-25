@@ -55,7 +55,7 @@ flowchart LR
 | Model | LightGBM, scikit-learn, XGBoost, SHAP, MLflow |
 | Backend | Python, FastAPI, SQLite, pandas |
 | Interface | HTML, CSS, JavaScript, Chart.js |
-| Quality and delivery | pytest (133 tests), GitHub Actions, Docker |
+| Quality and delivery | pytest (142 tests), GitHub Actions, Docker |
 
 ## Engineering decisions
 
@@ -63,6 +63,7 @@ flowchart LR
 - **A model that makes sense.** Monotonic constraints stop it from saying that a higher bill lowers the risk.
 - **Fairness checked, not assumed.** Gender, age and family details are not inputs. Even so, 40% of people aged 65 and over who stayed were flagged by mistake, against 20% of younger people. The app shows this.
 - **Safe by default.** Hashed passwords, roles, hashed API keys, a strict content security policy, and protection against formulas hidden in exported files.
+- **Customer data can be controlled.** Admins can download a full backup or erase one person completely.
 - **Two people can share one queue.** The server refuses a second result for the same call.
 
 ## Run it
@@ -78,7 +79,7 @@ pip install -r requirements.txt
 uvicorn src.app:app --port 8000
 ```
 
-Open http://localhost:8000. It starts with sample customers and no login. Run the tests with `pytest tests/`.
+Open http://localhost:8000. It starts with sample customers and no login. To try your own upload, use the ready-made [test files](test_files/README.md). Run the tests with `pytest tests/`.
 
 The [guide](docs/GUIDE.md) covers the file format, API, training, hosting and code map.
 

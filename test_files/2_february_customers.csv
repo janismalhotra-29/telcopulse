@@ -1,0 +1,621 @@
+customerID,name,phone,tenure,MonthlyCharges,Contract,InternetService,TechSupport,OnlineSecurity,PaymentMethod
+TP-1001,Vikram Pandey,+91 00000 00001,35,62.65,Month-to-month,DSL,Yes,Yes,Electronic check
+TP-1002,Priya Sinha,+91 00000 00002,19,85.45,Month-to-month,Fiber optic,Yes,No,Electronic check
+TP-1003,Neha Saxena,+91 00000 00003,10,98.3,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1004,Shreya Dutta,+91 00000 00004,57,121.8,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1005,Akash Iyer,+91 00000 00005,43,123.3,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1006,Farhan Singh,+91 00000 00006,26,58.6,Month-to-month,DSL,No,Yes,Credit card (automatic)
+TP-1008,Meera Shah,+91 00000 00008,3,79.55,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1009,Arjun Shah,+91 00000 00009,9,19.45,Month-to-month,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1011,Shreya Iyer,+91 00000 00011,13,19.7,Two year,No,No internet service,No internet service,Mailed check
+TP-1012,Harsh Iyer,+91 00000 00012,10,85.5,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1013,Rhea Gupta,+91 00000 00013,13,45.05,Month-to-month,DSL,No,No,Electronic check
+TP-1014,Zoya Khan,+91 00000 00014,27,90.5,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1015,Meera Mehta,+91 00000 00015,24,79.35,Month-to-month,Fiber optic,No,No,Mailed check
+TP-1016,Nikhil Mishra,+91 00000 00016,4,69.55,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1017,Mohit Yadav,+91 00000 00017,2,70.1,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1018,Sanjay Saxena,+91 00000 00018,4,65.25,Month-to-month,DSL,Yes,No,Mailed check
+TP-1019,Rahul Pandey,+91 00000 00019,4,94.9,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1020,Harsh Yadav,+91 00000 00020,37,34.85,Month-to-month,DSL,Yes,No,Bank transfer (automatic)
+TP-1021,Manish Dutta,+91 00000 00021,32,84.42,One year,Fiber optic,Yes,No,Electronic check
+TP-1022,Simran Das,+91 00000 00022,52,108.65,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1023,Simran Nair,+91 00000 00023,25,35.19,One year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1024,Arjun Bansal,+91 00000 00024,33,79.25,One year,Fiber optic,Yes,No,Electronic check
+TP-1025,Lakshmi Bansal,+91 00000 00025,72,116.1,Two year,Fiber optic,Yes,Yes,Bank transfer (automatic)
+TP-1026,Bhavna Mehta,+91 00000 00026,2,24.8,Month-to-month,DSL,No,No,Electronic check
+TP-1027,Yash Kulkarni,+91 00000 00027,21,83.7,Month-to-month,DSL,No,No,Electronic check
+TP-1028,Sanjay Sinha,+91 00000 00028,2,20.05,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1029,Shreya Pandey,+91 00000 00029,2,45.5,One year,DSL,Yes,No,Mailed check
+TP-1030,Lakshmi Mehta,+91 00000 00030,3,69.7,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1031,Farhan Mehta,+91 00000 00031,64,102.6,Two year,Fiber optic,No,No,Electronic check
+TP-1032,Karan Gupta,+91 00000 00032,24,90.6,Month-to-month,Fiber optic,Yes,No,Electronic check
+TP-1033,Zoya Agarwal,+91 00000 00033,46,20.85,Two year,No,No internet service,No internet service,Mailed check
+TP-1034,Ananya Desai,+91 00000 00034,4,69.15,Month-to-month,DSL,No,No,Bank transfer (automatic)
+TP-1035,Yash Rao,+91 00000 00035,71,84.8,Two year,DSL,Yes,No,Bank transfer (automatic)
+TP-1036,Tara Desai,+91 00000 00036,49,26.3,Two year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1037,Rhea Joshi,+91 00000 00037,61,104.7,Two year,Fiber optic,No,No,Electronic check
+TP-1038,Meera Agarwal,+91 00000 00038,49,19.55,Two year,No,No internet service,No internet service,Mailed check
+TP-1039,Pooja Sharma,+91 00000 00039,59,105.2,One year,Fiber optic,No,No,Credit card (automatic)
+TP-1040,Priya Das,+91 00000 00040,32,75.5,One year,DSL,Yes,Yes,Credit card (automatic)
+TP-1041,Naina Gupta,+91 00000 00041,73,115.8,Two year,Fiber optic,Yes,Yes,Credit card (automatic)
+TP-1043,Deepa Mehta,+91 00000 00043,73,110.75,Two year,Fiber optic,No,Yes,Electronic check
+TP-1044,Vikram Sharma,+91 00000 00044,8,49.65,Two year,DSL,Yes,Yes,Credit card (automatic)
+TP-1045,Rahul Pandey,+91 00000 00045,38,19.8,Two year,No,No internet service,No internet service,Mailed check
+TP-1046,Aditi Reddy,+91 00000 00046,31,25.35,One year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1047,Manish Bhatt,+91 00000 00047,68,65.65,Two year,DSL,No,Yes,Mailed check
+TP-1048,Divya Menon,+91 00000 00048,2,74.9,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1049,Rhea Mehta,+91 00000 00049,40,80.45,Two year,Fiber optic,Yes,No,Electronic check
+TP-1050,Pooja Singh,+91 00000 00050,2,20.3,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1051,Rahul Joshi,+91 00000 00051,55,24.95,Month-to-month,DSL,No,No,Bank transfer (automatic)
+TP-1053,Arjun Bansal,+91 00000 00053,59,59.75,Two year,DSL,Yes,Yes,Mailed check
+TP-1054,Priya Kapoor,+91 00000 00054,10,79.55,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1055,Nikhil Jain,+91 00000 00055,11,85.55,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1056,Dev Das,+91 00000 00056,2,75.55,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1057,Karan Shah,+91 00000 00057,73,104.9,One year,Fiber optic,Yes,Yes,Credit card (automatic)
+TP-1059,Neha Yadav,+91 00000 00059,2,73.5,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1060,Karan Nair,+91 00000 00060,57,98.0,One year,Fiber optic,No,Yes,Electronic check
+TP-1061,Lakshmi Nair,+91 00000 00061,69,24.0,Two year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1062,Lakshmi Pandey,+91 00000 00062,9,20.35,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1063,Naina Patel,+91 00000 00063,5,46.0,Month-to-month,DSL,No,No,Mailed check
+TP-1064,Yash Das,+91 00000 00064,13,60.65,One year,DSL,Yes,No,Electronic check
+TP-1066,Isha Dutta,+91 00000 00066,45,76.5,Month-to-month,DSL,No,No,Mailed check
+TP-1067,Aditi Kapoor,+91 00000 00067,59,24.7,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1068,Shreya Bhatt,+91 00000 00068,32,25.75,Two year,No,No internet service,No internet service,Mailed check
+TP-1069,Kavya Yadav,+91 00000 00069,61,20.55,Two year,No,No internet service,No internet service,Mailed check
+TP-1070,Yash Dutta,+91 00000 00070,55,20.35,Two year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1071,Aarav Patel,+91 00000 00071,22,104.4,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1072,Aarav Iyer,+91 00000 00072,4,23.6,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1073,Meera Singh,+91 00000 00073,38,71.06,One year,Fiber optic,Yes,No,Credit card (automatic)
+TP-1074,Ananya Patel,+91 00000 00074,33,70.5,One year,DSL,Yes,Yes,Mailed check
+TP-1075,Naina Chauhan,+91 00000 00075,2,25.2,Month-to-month,DSL,No,No,Electronic check
+TP-1076,Simran Sharma,+91 00000 00076,4,19.85,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1077,Meera Verma,+91 00000 00077,56,55.25,Two year,DSL,Yes,No,Credit card (automatic)
+TP-1078,Pooja Sinha,+91 00000 00078,10,85.95,One year,Fiber optic,Yes,No,Electronic check
+TP-1079,Yash Mishra,+91 00000 00079,5,70.4,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1080,Farhan Das,+91 00000 00080,20,73.2,Month-to-month,Fiber optic,No,Yes,Electronic check
+TP-1081,Neha Desai,+91 00000 00081,21,19.35,One year,No,No internet service,No internet service,Credit card (automatic)
+TP-1082,Rohan Sinha,+91 00000 00082,19,20.05,One year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1083,Divya Mishra,+91 00000 00083,3,49.25,Month-to-month,DSL,No,Yes,Electronic check
+TP-1084,Aditi Desai,+91 00000 00084,60,75.95,Two year,DSL,Yes,No,Credit card (automatic)
+TP-1085,Karan Singh,+91 00000 00085,36,70.6,Month-to-month,DSL,No,No,Credit card (automatic)
+TP-1086,Yash Pandey,+91 00000 00086,32,113.05,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1087,Nikhil Mishra,+91 00000 00087,71,58.4,One year,DSL,Yes,No,Bank transfer (automatic)
+TP-1088,Akash Joshi,+91 00000 00088,3,45.15,Month-to-month,DSL,No,No,Electronic check
+TP-1089,Zoya Kapoor,+91 00000 00089,47,109.9,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1090,Dev Dutta,+91 00000 00090,27,51.55,One year,DSL,No,No,Credit card (automatic)
+TP-1092,Yash Singh,+91 00000 00092,25,78.6,Two year,DSL,No,Yes,Credit card (automatic)
+TP-1093,Neha Kulkarni,+91 00000 00093,4,49.15,Month-to-month,DSL,No,No,Electronic check
+TP-1094,Rohan Menon,+91 00000 00094,67,105.2,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1095,Meera Jain,+91 00000 00095,62,20.55,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1097,Akash Agarwal,+91 00000 00097,38,19.6,One year,No,No internet service,No internet service,Mailed check
+TP-1098,Rhea Joshi,+91 00000 00098,12,93.64,One year,Fiber optic,Yes,No,Bank transfer (automatic)
+TP-1099,Sanjay Agarwal,+91 00000 00099,37,119.8,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1100,Varun Chauhan,+91 00000 00100,21,19.25,Month-to-month,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1101,Kavya Yadav,+91 00000 00101,68,112.35,One year,Fiber optic,Yes,No,Credit card (automatic)
+TP-1102,Arjun Patel,+91 00000 00102,4,69.6,Month-to-month,Fiber optic,No,No,Mailed check
+TP-1104,Ananya Menon,+91 00000 00104,19,96.05,Month-to-month,Fiber optic,No,Yes,Electronic check
+TP-1105,Lakshmi Singh,+91 00000 00105,56,50.55,Month-to-month,DSL,No,Yes,Credit card (automatic)
+TP-1106,Priya Jain,+91 00000 00106,13,20.45,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1107,Akash Nair,+91 00000 00107,5,19.85,Month-to-month,No,No internet service,No internet service,Electronic check
+TP-1108,Farhan Patel,+91 00000 00108,69,54.45,One year,DSL,No,Yes,Credit card (automatic)
+TP-1109,Simran Joshi,+91 00000 00109,71,92.2,Two year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1110,Varun Menon,+91 00000 00110,46,86.1,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1111,Naina Saxena,+91 00000 00111,64,19.15,Two year,No,No internet service,No internet service,Mailed check
+TP-1112,Sana Sinha,+91 00000 00112,51,19.8,Two year,No,No internet service,No internet service,Electronic check
+TP-1113,Zoya Das,+91 00000 00113,24,55.65,Month-to-month,DSL,No,No,Bank transfer (automatic)
+TP-1114,Kavya Verma,+91 00000 00114,42,55.7,Month-to-month,DSL,No,No,Bank transfer (automatic)
+TP-1115,Gauri Agarwal,+91 00000 00115,29,82.85,One year,Fiber optic,No,Yes,Bank transfer (automatic)
+TP-1116,Neha Reddy,+91 00000 00116,13,19.8,One year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1117,Rohan Shah,+91 00000 00117,45,74.85,Month-to-month,DSL,No,No,Bank transfer (automatic)
+TP-1118,Pranav Chauhan,+91 00000 00118,5,66.91,One year,Fiber optic,Yes,No,Electronic check
+TP-1119,Simran Khan,+91 00000 00119,57,81.8,Two year,DSL,Yes,No,Credit card (automatic)
+TP-1121,Yash Agarwal,+91 00000 00121,72,54.5,Two year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1122,Simran Pandey,+91 00000 00122,67,64.4,Month-to-month,DSL,No,No,Credit card (automatic)
+TP-1123,Meera Saxena,+91 00000 00123,17,19.3,One year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1124,Yash Mehta,+91 00000 00124,38,114.2,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1125,Ananya Reddy,+91 00000 00125,51,35.0,Month-to-month,DSL,No,Yes,Mailed check
+TP-1126,Dev Dutta,+91 00000 00126,29,89.9,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1127,Deepa Desai,+91 00000 00127,9,85.65,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1128,Varun Joshi,+91 00000 00128,16,25.4,Month-to-month,No,No internet service,No internet service,Credit card (automatic)
+TP-1129,Arjun Desai,+91 00000 00129,62,106.6,Two year,Fiber optic,Yes,No,Electronic check
+TP-1130,Kavya Joshi,+91 00000 00130,2,78.45,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1131,Gauri Verma,+91 00000 00131,35,65.0,Month-to-month,DSL,Yes,No,Mailed check
+TP-1133,Zoya Jain,+91 00000 00133,30,98.5,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1135,Ananya Verma,+91 00000 00135,4,73.85,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1136,Dev Khan,+91 00000 00136,16,48.85,Month-to-month,DSL,No,No,Electronic check
+TP-1137,Deepa Yadav,+91 00000 00137,50,66.15,Two year,DSL,Yes,No,Bank transfer (automatic)
+TP-1138,Chetan Mehta,+91 00000 00138,63,97.95,One year,Fiber optic,No,No,Credit card (automatic)
+TP-1139,Yash Menon,+91 00000 00139,72,24.75,Two year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1140,Varun Singh,+91 00000 00140,30,74.95,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1141,Sana Reddy,+91 00000 00141,73,38.5,Two year,DSL,No,Yes,Credit card (automatic)
+TP-1142,Neha Mishra,+91 00000 00142,55,87.1,Two year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1143,Shreya Khan,+91 00000 00143,6,56.15,Month-to-month,DSL,Yes,No,Electronic check
+TP-1144,Vikram Singh,+91 00000 00144,27,81.9,Month-to-month,DSL,Yes,No,Bank transfer (automatic)
+TP-1145,Karan Kapoor,+91 00000 00145,12,45.9,Month-to-month,DSL,No,No,Bank transfer (automatic)
+TP-1146,Rhea Sinha,+91 00000 00146,46,115.65,Month-to-month,Fiber optic,Yes,Yes,Electronic check
+TP-1147,Ananya Bansal,+91 00000 00147,7,99.95,Month-to-month,Fiber optic,Yes,No,Mailed check
+TP-1148,Divya Khan,+91 00000 00148,50,20.45,One year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1149,Chetan Menon,+91 00000 00149,34,59.45,Month-to-month,DSL,No,Yes,Bank transfer (automatic)
+TP-1150,Naina Verma,+91 00000 00150,73,108.1,Two year,Fiber optic,Yes,No,Bank transfer (automatic)
+TP-1151,Rohan Gupta,+91 00000 00151,48,20.45,Two year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1152,Sana Shah,+91 00000 00152,67,117.45,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1153,Priya Patel,+91 00000 00153,17,85.05,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1154,Gauri Rao,+91 00000 00154,4,74.75,Month-to-month,Fiber optic,No,No,Mailed check
+TP-1155,Bhavna Pandey,+91 00000 00155,10,20.25,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1156,Vikram Yadav,+91 00000 00156,2,19.45,Month-to-month,No,No internet service,No internet service,Electronic check
+TP-1157,Gauri Jain,+91 00000 00157,63,111.75,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1158,Pooja Kapoor,+91 00000 00158,58,68.5,Month-to-month,DSL,No,No,Electronic check
+TP-1159,Rhea Desai,+91 00000 00159,34,20.35,Two year,No,No internet service,No internet service,Mailed check
+TP-1160,Chetan Bansal,+91 00000 00160,24,77.15,Two year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1161,Manish Dutta,+91 00000 00161,73,96.6,Two year,Fiber optic,Yes,Yes,Bank transfer (automatic)
+TP-1162,Gauri Sinha,+91 00000 00162,51,94.4,Month-to-month,Fiber optic,No,Yes,Credit card (automatic)
+TP-1163,Sanjay Sharma,+91 00000 00163,26,74.6,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1164,Nikhil Chauhan,+91 00000 00164,70,110.05,Two year,Fiber optic,No,Yes,Credit card (automatic)
+TP-1166,Varun Kulkarni,+91 00000 00166,52,84.75,Month-to-month,DSL,No,No,Credit card (automatic)
+TP-1167,Chetan Nair,+91 00000 00167,49,78.9,Two year,DSL,Yes,No,Credit card (automatic)
+TP-1168,Manish Patel,+91 00000 00168,55,100.05,One year,Fiber optic,No,Yes,Credit card (automatic)
+TP-1169,Karan Iyer,+91 00000 00169,14,54.8,Month-to-month,DSL,No,No,Electronic check
+TP-1170,Arjun Verma,+91 00000 00170,73,113.4,Two year,Fiber optic,Yes,Yes,Bank transfer (automatic)
+TP-1171,Rohan Kulkarni,+91 00000 00171,69,85.0,Two year,DSL,Yes,Yes,Credit card (automatic)
+TP-1172,Dev Pandey,+91 00000 00172,53,59.45,Month-to-month,DSL,No,No,Electronic check
+TP-1173,Kavya Pandey,+91 00000 00173,33,91.35,Month-to-month,Fiber optic,No,No,Mailed check
+TP-1174,Ananya Desai,+91 00000 00174,63,20.3,Two year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1175,Rhea Bansal,+91 00000 00175,59,20.3,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1176,Priya Kapoor,+91 00000 00176,50,103.7,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1177,Aarav Saxena,+91 00000 00177,16,69.0,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1178,Rahul Shah,+91 00000 00178,70,86.9,Two year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1179,Varun Reddy,+91 00000 00179,18,70.5,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1180,Shreya Chauhan,+91 00000 00180,30,20.0,One year,No,No internet service,No internet service,Electronic check
+TP-1181,Varun Sinha,+91 00000 00181,4,95.1,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1182,Rahul Shah,+91 00000 00182,73,88.05,Two year,DSL,Yes,Yes,Credit card (automatic)
+TP-1183,Rohan Singh,+91 00000 00183,69,19.5,One year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1185,Shreya Sinha,+91 00000 00185,2,46.0,Month-to-month,DSL,No,No,Electronic check
+TP-1187,Chetan Agarwal,+91 00000 00187,19,35.2,Month-to-month,DSL,Yes,No,Electronic check
+TP-1188,Lakshmi Agarwal,+91 00000 00188,3,94.0,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1189,Divya Gupta,+91 00000 00189,10,40.46,One year,DSL,Yes,No,Mailed check
+TP-1190,Rahul Gupta,+91 00000 00190,2,29.85,Month-to-month,DSL,No,No,Electronic check
+TP-1191,Yash Desai,+91 00000 00191,16,50.75,One year,DSL,No,No,Electronic check
+TP-1192,Yash Mishra,+91 00000 00192,24,84.4,Month-to-month,Fiber optic,Yes,Yes,Mailed check
+TP-1193,Divya Bansal,+91 00000 00193,9,65.5,Two year,DSL,Yes,Yes,Mailed check
+TP-1194,Gauri Nair,+91 00000 00194,66,59.6,Two year,DSL,Yes,Yes,Mailed check
+TP-1195,Arjun Das,+91 00000 00195,34,74.75,One year,DSL,No,Yes,Credit card (automatic)
+TP-1196,Arjun Patel,+91 00000 00196,59,89.85,One year,Fiber optic,Yes,Yes,Bank transfer (automatic)
+TP-1197,Ananya Agarwal,+91 00000 00197,57,24.3,One year,No,No internet service,No internet service,Electronic check
+TP-1198,Manish Jain,+91 00000 00198,8,53.65,Month-to-month,DSL,No,Yes,Electronic check
+TP-1199,Neha Verma,+91 00000 00199,6,55.8,Month-to-month,DSL,No,Yes,Mailed check
+TP-1200,Simran Menon,+91 00000 00200,2,62.96,One year,Fiber optic,Yes,No,Mailed check
+TP-1201,Pranav Shah,+91 00000 00201,60,79.2,Two year,Fiber optic,No,No,Credit card (automatic)
+TP-1202,Lakshmi Patel,+91 00000 00202,51,24.9,Two year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1203,Dev Nair,+91 00000 00203,32,74.95,Month-to-month,DSL,No,No,Electronic check
+TP-1204,Divya Desai,+91 00000 00204,4,31.0,Month-to-month,DSL,Yes,No,Mailed check
+TP-1205,Rohan Mishra,+91 00000 00205,73,98.35,Two year,Fiber optic,No,No,Bank transfer (automatic)
+TP-1206,Karan Bansal,+91 00000 00206,63,107.05,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1207,Divya Shah,+91 00000 00207,2,20.4,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1208,Manish Verma,+91 00000 00208,21,19.7,Two year,No,No internet service,No internet service,Mailed check
+TP-1209,Varun Sharma,+91 00000 00209,67,25.3,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1210,Aarav Bansal,+91 00000 00210,41,55.8,Month-to-month,DSL,No,Yes,Electronic check
+TP-1211,Neha Jain,+91 00000 00211,13,105.3,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1212,Shreya Jain,+91 00000 00212,59,93.4,Month-to-month,Fiber optic,No,Yes,Bank transfer (automatic)
+TP-1213,Bhavna Chauhan,+91 00000 00213,35,64.4,One year,DSL,Yes,Yes,Mailed check
+TP-1214,Gauri Pandey,+91 00000 00214,64,97.45,Two year,Fiber optic,No,No,Bank transfer (automatic)
+TP-1215,Arjun Shah,+91 00000 00215,10,19.85,One year,No,No internet service,No internet service,Credit card (automatic)
+TP-1216,Gauri Jain,+91 00000 00216,28,20.3,One year,No,No internet service,No internet service,Mailed check
+TP-1217,Priya Singh,+91 00000 00217,42,106.5,Month-to-month,Fiber optic,Yes,Yes,Electronic check
+TP-1218,Lakshmi Shah,+91 00000 00218,35,116.25,One year,Fiber optic,Yes,Yes,Credit card (automatic)
+TP-1219,Gauri Chauhan,+91 00000 00219,30,100.55,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1220,Shreya Saxena,+91 00000 00220,13,20.3,Two year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1221,Rohan Singh,+91 00000 00221,25,54.15,Month-to-month,DSL,No,No,Credit card (automatic)
+TP-1222,Meera Desai,+91 00000 00222,3,95.85,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1223,Nikhil Mishra,+91 00000 00223,5,75.35,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1224,Karan Pandey,+91 00000 00224,72,81.85,Two year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1225,Farhan Nair,+91 00000 00225,73,88.05,Two year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1226,Sanjay Bhatt,+91 00000 00226,73,80.45,Two year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1227,Manish Patel,+91 00000 00227,7,75.78,One year,Fiber optic,Yes,No,Electronic check
+TP-1228,Aditi Pandey,+91 00000 00228,61,105.9,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1229,Varun Shah,+91 00000 00229,60,19.3,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1230,Rahul Shah,+91 00000 00230,4,35.15,Month-to-month,DSL,No,No,Electronic check
+TP-1231,Isha Jain,+91 00000 00231,2,45.3,Month-to-month,DSL,No,No,Mailed check
+TP-1232,Ananya Rao,+91 00000 00232,8,38.55,Two year,DSL,No,Yes,Mailed check
+TP-1234,Manish Singh,+91 00000 00234,9,80.65,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1235,Bhavna Das,+91 00000 00235,59,24.35,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1236,Isha Agarwal,+91 00000 00236,10,73.8,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1237,Meera Pandey,+91 00000 00237,73,87.1,Two year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1238,Priya Dutta,+91 00000 00238,38,35.8,Two year,DSL,No,No,Credit card (automatic)
+TP-1240,Pranav Verma,+91 00000 00240,39,95.0,One year,Fiber optic,Yes,No,Bank transfer (automatic)
+TP-1241,Varun Kapoor,+91 00000 00241,19,19.65,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1242,Chetan Gupta,+91 00000 00242,73,107.5,Two year,Fiber optic,Yes,No,Credit card (automatic)
+TP-1243,Tara Kulkarni,+91 00000 00243,25,96.0,Month-to-month,Fiber optic,Yes,No,Electronic check
+TP-1245,Nikhil Bhatt,+91 00000 00245,22,80.35,Month-to-month,Fiber optic,No,Yes,Electronic check
+TP-1246,Nikhil Kapoor,+91 00000 00246,29,51.0,One year,DSL,No,No,Electronic check
+TP-1247,Simran Chauhan,+91 00000 00247,4,75.05,Month-to-month,Fiber optic,No,No,Mailed check
+TP-1248,Deepa Patel,+91 00000 00248,6,30.5,Month-to-month,DSL,No,No,Electronic check
+TP-1249,Priya Sharma,+91 00000 00249,48,59.6,Two year,DSL,Yes,No,Bank transfer (automatic)
+TP-1250,Mohit Joshi,+91 00000 00250,56,54.55,Month-to-month,DSL,Yes,No,Bank transfer (automatic)
+TP-1251,Gauri Joshi,+91 00000 00251,73,23.3,One year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1252,Priya Menon,+91 00000 00252,40,20.15,Two year,No,No internet service,No internet service,Mailed check
+TP-1253,Gauri Dutta,+91 00000 00253,20,44.85,One year,DSL,No,No,Credit card (automatic)
+TP-1254,Rhea Gupta,+91 00000 00254,69,95.1,Two year,Fiber optic,Yes,Yes,Bank transfer (automatic)
+TP-1256,Simran Kulkarni,+91 00000 00256,65,90.25,One year,Fiber optic,No,No,Credit card (automatic)
+TP-1257,Nikhil Bhatt,+91 00000 00257,68,25.6,Two year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1258,Isha Reddy,+91 00000 00258,73,92.65,Two year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1259,Sana Mishra,+91 00000 00259,42,94.55,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1260,Tara Iyer,+91 00000 00260,68,109.9,One year,Fiber optic,No,Yes,Credit card (automatic)
+TP-1261,Chetan Bhatt,+91 00000 00261,10,75.75,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1262,Deepa Saxena,+91 00000 00262,63,84.45,One year,Fiber optic,No,No,Electronic check
+TP-1263,Varun Chauhan,+91 00000 00263,62,62.15,Two year,DSL,Yes,Yes,Mailed check
+TP-1264,Mohit Chauhan,+91 00000 00264,70,26.0,Two year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1265,Simran Chauhan,+91 00000 00265,3,50.95,Month-to-month,DSL,No,Yes,Mailed check
+TP-1266,Pranav Bhatt,+91 00000 00266,4,76.1,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1268,Rhea Gupta,+91 00000 00268,6,85.4,Month-to-month,Fiber optic,Yes,No,Electronic check
+TP-1269,Shreya Iyer,+91 00000 00269,41,104.5,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1270,Rohan Sharma,+91 00000 00270,16,56.15,One year,DSL,No,No,Mailed check
+TP-1271,Meera Nair,+91 00000 00271,2,19.2,Month-to-month,No,No internet service,No internet service,Electronic check
+TP-1273,Aarav Khan,+91 00000 00273,68,79.7,Two year,DSL,No,Yes,Electronic check
+TP-1274,Chetan Singh,+91 00000 00274,70,24.95,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1275,Simran Joshi,+91 00000 00275,30,35.6,One year,DSL,Yes,Yes,Mailed check
+TP-1276,Gauri Rao,+91 00000 00276,4,94.82,One year,Fiber optic,Yes,No,Bank transfer (automatic)
+TP-1277,Manish Bhatt,+91 00000 00277,2,24.9,Month-to-month,DSL,No,No,Mailed check
+TP-1279,Akash Saxena,+91 00000 00279,4,88.11,One year,Fiber optic,Yes,No,Electronic check
+TP-1280,Naina Shah,+91 00000 00280,53,101.25,One year,Fiber optic,No,No,Bank transfer (automatic)
+TP-1281,Simran Patel,+91 00000 00281,5,24.45,Month-to-month,DSL,No,No,Electronic check
+TP-1282,Harsh Joshi,+91 00000 00282,4,20.25,Month-to-month,No,No internet service,No internet service,Electronic check
+TP-1283,Rhea Bansal,+91 00000 00283,28,19.7,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1284,Dev Menon,+91 00000 00284,73,63.1,Two year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1285,Vikram Reddy,+91 00000 00285,41,105.95,One year,Fiber optic,Yes,No,Credit card (automatic)
+TP-1286,Sanjay Desai,+91 00000 00286,2,49.95,Month-to-month,DSL,No,No,Electronic check
+TP-1287,Farhan Gupta,+91 00000 00287,46,25.9,One year,No,No internet service,No internet service,Credit card (automatic)
+TP-1289,Dev Reddy,+91 00000 00289,40,19.75,Two year,No,No internet service,No internet service,Mailed check
+TP-1290,Pranav Sinha,+91 00000 00290,38,64.65,One year,DSL,No,Yes,Bank transfer (automatic)
+TP-1291,Neha Chauhan,+91 00000 00291,6,89.35,Month-to-month,Fiber optic,Yes,No,Electronic check
+TP-1292,Tara Desai,+91 00000 00292,36,100.5,Month-to-month,Fiber optic,Yes,Yes,Bank transfer (automatic)
+TP-1293,Akash Shah,+91 00000 00293,72,24.45,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1294,Manish Pandey,+91 00000 00294,7,80.25,Two year,DSL,Yes,Yes,Mailed check
+TP-1295,Arjun Rao,+91 00000 00295,62,98.3,One year,Fiber optic,Yes,No,Mailed check
+TP-1296,Kavya Yadav,+91 00000 00296,38,101.9,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1297,Pranav Verma,+91 00000 00297,70,93.56,One year,Fiber optic,Yes,No,Electronic check
+TP-1299,Ananya Saxena,+91 00000 00299,68,49.35,One year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1300,Nikhil Kapoor,+91 00000 00300,66,108.8,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1301,Gauri Pandey,+91 00000 00301,73,70.65,Two year,DSL,No,Yes,Credit card (automatic)
+TP-1302,Deepa Desai,+91 00000 00302,4,80.0,Month-to-month,Fiber optic,Yes,No,Electronic check
+TP-1303,Tara Saxena,+91 00000 00303,72,73.35,Two year,DSL,Yes,No,Credit card (automatic)
+TP-1304,Nikhil Reddy,+91 00000 00304,3,22.0,One year,DSL,Yes,No,Mailed check
+TP-1305,Harsh Rao,+91 00000 00305,7,20.6,One year,No,No internet service,No internet service,Mailed check
+TP-1306,Deepa Khan,+91 00000 00306,23,63.55,Month-to-month,DSL,Yes,Yes,Mailed check
+TP-1307,Bhavna Joshi,+91 00000 00307,2,50.15,Month-to-month,DSL,No,No,Mailed check
+TP-1308,Harsh Khan,+91 00000 00308,9,19.5,Two year,No,No internet service,No internet service,Mailed check
+TP-1309,Meera Agarwal,+91 00000 00309,4,85.3,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1310,Isha Sharma,+91 00000 00310,33,81.1,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1311,Lakshmi Menon,+91 00000 00311,44,94.1,Month-to-month,Fiber optic,No,Yes,Electronic check
+TP-1312,Ananya Kapoor,+91 00000 00312,70,90.65,Two year,DSL,Yes,Yes,Mailed check
+TP-1313,Yash Menon,+91 00000 00313,26,78.35,Month-to-month,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1315,Sana Kapoor,+91 00000 00315,4,85.7,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1316,Aditi Sharma,+91 00000 00316,4,85.8,Month-to-month,Fiber optic,Yes,No,Electronic check
+TP-1317,Divya Sinha,+91 00000 00317,50,95.4,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1318,Isha Kapoor,+91 00000 00318,18,44.6,One year,DSL,No,No,Mailed check
+TP-1319,Sanjay Chauhan,+91 00000 00319,2,75.7,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1320,Aditi Saxena,+91 00000 00320,2,95.6,Month-to-month,Fiber optic,No,Yes,Electronic check
+TP-1321,Vikram Yadav,+91 00000 00321,4,30.4,Month-to-month,DSL,Yes,No,Electronic check
+TP-1322,Arjun Das,+91 00000 00322,63,74.3,One year,DSL,No,Yes,Credit card (automatic)
+TP-1323,Harsh Rao,+91 00000 00323,36,113.2,Two year,Fiber optic,Yes,Yes,Mailed check
+TP-1325,Karan Sinha,+91 00000 00325,2,50.22,One year,DSL,Yes,Yes,Electronic check
+TP-1326,Divya Chauhan,+91 00000 00326,59,100.4,Month-to-month,Fiber optic,Yes,No,Bank transfer (automatic)
+TP-1327,Lakshmi Bhatt,+91 00000 00327,2,20.6,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1328,Priya Yadav,+91 00000 00328,4,45.45,Month-to-month,DSL,No,No,Mailed check
+TP-1329,Arjun Chauhan,+91 00000 00329,27,50.35,Month-to-month,DSL,No,No,Credit card (automatic)
+TP-1330,Chetan Desai,+91 00000 00330,13,20.4,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1331,Naina Mishra,+91 00000 00331,38,85.7,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1332,Yash Khan,+91 00000 00332,46,87.25,Month-to-month,Fiber optic,Yes,No,Electronic check
+TP-1333,Vikram Reddy,+91 00000 00333,53,85.8,Month-to-month,Fiber optic,Yes,No,Bank transfer (automatic)
+TP-1334,Simran Desai,+91 00000 00334,39,25.05,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1335,Manish Sinha,+91 00000 00335,14,19.95,One year,No,No internet service,No internet service,Mailed check
+TP-1337,Simran Saxena,+91 00000 00337,73,110.45,Two year,Fiber optic,Yes,Yes,Bank transfer (automatic)
+TP-1338,Bhavna Bansal,+91 00000 00338,2,19.65,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1339,Divya Kulkarni,+91 00000 00339,68,75.5,Two year,DSL,No,Yes,Electronic check
+TP-1340,Bhavna Agarwal,+91 00000 00340,2,73.55,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1341,Arjun Jain,+91 00000 00341,13,30.25,One year,DSL,Yes,No,Credit card (automatic)
+TP-1342,Karan Jain,+91 00000 00342,49,111.8,Two year,Fiber optic,Yes,Yes,Credit card (automatic)
+TP-1343,Lakshmi Rao,+91 00000 00343,7,20.7,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1344,Divya Kulkarni,+91 00000 00344,12,74.95,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1346,Vikram Yadav,+91 00000 00346,36,95.45,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1347,Gauri Singh,+91 00000 00347,9,25.25,Month-to-month,DSL,No,No,Credit card (automatic)
+TP-1348,Divya Sinha,+91 00000 00348,73,105.25,Two year,Fiber optic,No,Yes,Bank transfer (automatic)
+TP-1349,Priya Gupta,+91 00000 00349,14,70.15,Month-to-month,Fiber optic,No,No,Mailed check
+TP-1350,Akash Kapoor,+91 00000 00350,30,70.75,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1351,Rohan Dutta,+91 00000 00351,70,99.45,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1352,Mohit Chauhan,+91 00000 00352,34,19.8,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1354,Zoya Mehta,+91 00000 00354,10,84.4,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1355,Shreya Chauhan,+91 00000 00355,32,90.55,Month-to-month,Fiber optic,Yes,Yes,Credit card (automatic)
+TP-1356,Chetan Desai,+91 00000 00356,37,20.35,One year,No,No internet service,No internet service,Credit card (automatic)
+TP-1357,Neha Sharma,+91 00000 00357,16,75.1,Month-to-month,Fiber optic,No,Yes,Mailed check
+TP-1359,Vikram Desai,+91 00000 00359,8,23.5,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1360,Chetan Patel,+91 00000 00360,20,60.6,Month-to-month,DSL,No,Yes,Electronic check
+TP-1361,Simran Gupta,+91 00000 00361,5,63.75,Month-to-month,DSL,Yes,No,Bank transfer (automatic)
+TP-1362,Divya Menon,+91 00000 00362,65,24.9,One year,No,No internet service,No internet service,Mailed check
+TP-1363,Sana Iyer,+91 00000 00363,24,20.45,One year,No,No internet service,No internet service,Mailed check
+TP-1365,Rahul Pandey,+91 00000 00365,44,75.2,Month-to-month,Fiber optic,No,Yes,Electronic check
+TP-1366,Meera Menon,+91 00000 00366,59,97.8,One year,Fiber optic,No,No,Bank transfer (automatic)
+TP-1367,Zoya Kapoor,+91 00000 00367,61,89.85,Month-to-month,DSL,No,No,Credit card (automatic)
+TP-1368,Vikram Saxena,+91 00000 00368,68,74.0,Two year,DSL,Yes,Yes,Credit card (automatic)
+TP-1369,Chetan Singh,+91 00000 00369,2,45.72,One year,DSL,Yes,No,Electronic check
+TP-1370,Karan Desai,+91 00000 00370,20,56.2,Month-to-month,DSL,No,No,Electronic check
+TP-1371,Divya Chauhan,+91 00000 00371,35,63.0,One year,Fiber optic,Yes,No,Credit card (automatic)
+TP-1372,Harsh Chauhan,+91 00000 00372,35,60.8,One year,DSL,No,Yes,Mailed check
+TP-1373,Naina Yadav,+91 00000 00373,2,19.95,Month-to-month,No,No internet service,No internet service,Electronic check
+TP-1374,Yash Verma,+91 00000 00374,27,45.8,Month-to-month,DSL,Yes,Yes,Mailed check
+TP-1375,Divya Dutta,+91 00000 00375,59,20.3,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1376,Priya Yadav,+91 00000 00376,39,101.15,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1377,Shreya Dutta,+91 00000 00377,7,73.85,Month-to-month,Fiber optic,No,No,Mailed check
+TP-1378,Rhea Mehta,+91 00000 00378,25,53.6,Month-to-month,DSL,Yes,Yes,Mailed check
+TP-1380,Naina Sinha,+91 00000 00380,9,100.85,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1381,Sanjay Bansal,+91 00000 00381,19,88.35,Month-to-month,Fiber optic,Yes,No,Electronic check
+TP-1382,Rohan Jain,+91 00000 00382,62,105.55,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1383,Harsh Nair,+91 00000 00383,5,90.65,Month-to-month,Fiber optic,No,Yes,Electronic check
+TP-1384,Zoya Bansal,+91 00000 00384,6,75.65,Month-to-month,Fiber optic,Yes,No,Mailed check
+TP-1385,Mohit Dutta,+91 00000 00385,48,39.65,One year,DSL,Yes,Yes,Credit card (automatic)
+TP-1386,Varun Kulkarni,+91 00000 00386,73,109.2,Two year,Fiber optic,Yes,No,Bank transfer (automatic)
+TP-1387,Simran Singh,+91 00000 00387,29,54.9,Month-to-month,DSL,Yes,No,Credit card (automatic)
+TP-1388,Ananya Saxena,+91 00000 00388,4,84.3,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1390,Zoya Saxena,+91 00000 00390,70,20.15,Two year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1391,Shreya Rao,+91 00000 00391,39,19.6,Month-to-month,No,No internet service,No internet service,Electronic check
+TP-1392,Gauri Sharma,+91 00000 00392,73,106.1,One year,Fiber optic,No,Yes,Bank transfer (automatic)
+TP-1393,Rahul Patel,+91 00000 00393,62,99.4,Month-to-month,Fiber optic,Yes,Yes,Bank transfer (automatic)
+TP-1394,Yash Reddy,+91 00000 00394,8,64.75,Month-to-month,DSL,No,No,Electronic check
+TP-1395,Harsh Iyer,+91 00000 00395,5,55.5,Month-to-month,DSL,No,No,Credit card (automatic)
+TP-1396,Harsh Das,+91 00000 00396,13,19.45,Month-to-month,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1397,Ananya Reddy,+91 00000 00397,17,49.95,Month-to-month,DSL,Yes,No,Electronic check
+TP-1399,Karan Sinha,+91 00000 00399,15,46.35,Month-to-month,DSL,No,No,Electronic check
+TP-1400,Shreya Nair,+91 00000 00400,10,85.35,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1401,Yash Jain,+91 00000 00401,14,90.5,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1403,Nikhil Das,+91 00000 00403,72,91.25,Two year,DSL,Yes,Yes,Mailed check
+TP-1404,Gauri Mehta,+91 00000 00404,7,50.8,Month-to-month,DSL,Yes,No,Bank transfer (automatic)
+TP-1405,Farhan Bhatt,+91 00000 00405,70,105.2,One year,Fiber optic,Yes,No,Bank transfer (automatic)
+TP-1406,Chetan Verma,+91 00000 00406,6,74.65,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1407,Karan Mishra,+91 00000 00407,58,90.65,One year,Fiber optic,No,No,Electronic check
+TP-1408,Lakshmi Shah,+91 00000 00408,3,49.25,Month-to-month,DSL,No,No,Mailed check
+TP-1409,Ananya Iyer,+91 00000 00409,62,99.9,One year,Fiber optic,No,No,Electronic check
+TP-1410,Nikhil Shah,+91 00000 00410,12,61.25,One year,DSL,No,No,Electronic check
+TP-1411,Manish Rao,+91 00000 00411,61,59.45,Month-to-month,DSL,No,No,Electronic check
+TP-1412,Sanjay Pandey,+91 00000 00412,30,51.6,Month-to-month,DSL,No,No,Electronic check
+TP-1413,Shreya Verma,+91 00000 00413,22,28.5,Month-to-month,DSL,No,Yes,Electronic check
+TP-1414,Dev Khan,+91 00000 00414,23,48.8,Month-to-month,DSL,No,Yes,Credit card (automatic)
+TP-1415,Dev Khan,+91 00000 00415,39,20.4,Two year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1416,Aarav Rao,+91 00000 00416,62,49.7,One year,DSL,No,Yes,Bank transfer (automatic)
+TP-1417,Dev Sharma,+91 00000 00417,36,99.05,Month-to-month,Fiber optic,No,Yes,Electronic check
+TP-1418,Rhea Jain,+91 00000 00418,49,104.5,Month-to-month,Fiber optic,Yes,Yes,Electronic check
+TP-1419,Manish Patel,+91 00000 00419,11,46.0,Month-to-month,DSL,No,No,Mailed check
+TP-1421,Aditi Menon,+91 00000 00421,39,19.6,One year,No,No internet service,No internet service,Credit card (automatic)
+TP-1422,Naina Saxena,+91 00000 00422,3,85.85,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1423,Arjun Bansal,+91 00000 00423,59,110.65,One year,Fiber optic,No,Yes,Credit card (automatic)
+TP-1424,Rhea Reddy,+91 00000 00424,38,62.8,Two year,DSL,Yes,Yes,Credit card (automatic)
+TP-1425,Sanjay Agarwal,+91 00000 00425,3,74.9,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1426,Pranav Verma,+91 00000 00426,28,100.5,One year,Fiber optic,No,No,Bank transfer (automatic)
+TP-1427,Sana Kulkarni,+91 00000 00427,64,109.85,Month-to-month,Fiber optic,Yes,No,Credit card (automatic)
+TP-1428,Meera Kapoor,+91 00000 00428,31,97.0,One year,Fiber optic,No,No,Bank transfer (automatic)
+TP-1429,Akash Rao,+91 00000 00429,10,26.96,One year,DSL,Yes,No,Electronic check
+TP-1430,Naina Menon,+91 00000 00430,36,69.95,Month-to-month,DSL,No,No,Bank transfer (automatic)
+TP-1431,Vikram Reddy,+91 00000 00431,25,54.75,Month-to-month,DSL,No,Yes,Electronic check
+TP-1432,Yash Bhatt,+91 00000 00432,5,20.15,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1433,Yash Mishra,+91 00000 00433,2,81.7,Month-to-month,Fiber optic,No,Yes,Electronic check
+TP-1434,Kavya Mishra,+91 00000 00434,13,19.3,One year,No,No internet service,No internet service,Mailed check
+TP-1435,Aditi Verma,+91 00000 00435,70,19.75,Two year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1436,Pooja Bansal,+91 00000 00436,8,71.05,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1437,Varun Kulkarni,+91 00000 00437,36,94.55,Month-to-month,Fiber optic,No,Yes,Electronic check
+TP-1438,Arjun Pandey,+91 00000 00438,56,77.8,Two year,DSL,No,No,Bank transfer (automatic)
+TP-1439,Akash Menon,+91 00000 00439,50,93.85,Month-to-month,Fiber optic,No,Yes,Bank transfer (automatic)
+TP-1440,Rohan Bhatt,+91 00000 00440,73,24.15,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1441,Sanjay Nair,+91 00000 00441,13,78.95,Month-to-month,Fiber optic,No,Yes,Electronic check
+TP-1442,Harsh Dutta,+91 00000 00442,21,109.3,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1443,Aarav Desai,+91 00000 00443,3,80.45,Month-to-month,Fiber optic,No,Yes,Electronic check
+TP-1444,Farhan Singh,+91 00000 00444,73,25.65,Two year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1445,Mohit Desai,+91 00000 00445,5,48.25,Month-to-month,DSL,Yes,Yes,Mailed check
+TP-1446,Rohan Kulkarni,+91 00000 00446,36,49.2,Month-to-month,DSL,No,No,Electronic check
+TP-1447,Shreya Reddy,+91 00000 00447,2,59.2,Month-to-month,DSL,No,No,Electronic check
+TP-1448,Vikram Rao,+91 00000 00448,56,85.5,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1449,Arjun Mishra,+91 00000 00449,33,90.95,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1450,Lakshmi Shah,+91 00000 00450,66,79.4,Two year,DSL,Yes,No,Bank transfer (automatic)
+TP-1451,Bhavna Kulkarni,+91 00000 00451,31,104.1,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1452,Shreya Nair,+91 00000 00452,68,19.8,Two year,No,No internet service,No internet service,Mailed check
+TP-1453,Aditi Shah,+91 00000 00453,73,115.6,Two year,Fiber optic,Yes,Yes,Bank transfer (automatic)
+TP-1454,Isha Patel,+91 00000 00454,12,44.65,Month-to-month,DSL,No,No,Mailed check
+TP-1455,Pranav Pandey,+91 00000 00455,2,81.1,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1456,Kavya Kapoor,+91 00000 00456,73,89.85,Two year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1457,Ananya Mishra,+91 00000 00457,2,19.45,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1458,Gauri Kapoor,+91 00000 00458,29,39.1,One year,DSL,No,No,Electronic check
+TP-1459,Chetan Reddy,+91 00000 00459,48,99.35,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1460,Vikram Kapoor,+91 00000 00460,68,60.95,One year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1461,Lakshmi Kulkarni,+91 00000 00461,51,20.15,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1462,Akash Reddy,+91 00000 00462,72,84.2,Two year,DSL,Yes,No,Credit card (automatic)
+TP-1463,Tara Mehta,+91 00000 00463,5,20.05,Month-to-month,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1464,Akash Jain,+91 00000 00464,25,51.1,Month-to-month,DSL,Yes,No,Credit card (automatic)
+TP-1466,Sanjay Kapoor,+91 00000 00466,32,90.7,One year,Fiber optic,No,No,Electronic check
+TP-1467,Karan Sharma,+91 00000 00467,21,90.7,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1468,Ananya Saxena,+91 00000 00468,42,19.5,One year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1469,Yash Khan,+91 00000 00469,4,70.3,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1470,Rohan Rao,+91 00000 00470,9,54.4,Month-to-month,DSL,No,No,Electronic check
+TP-1471,Varun Agarwal,+91 00000 00471,54,60.05,One year,DSL,Yes,Yes,Electronic check
+TP-1472,Rahul Kapoor,+91 00000 00472,2,74.4,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1473,Simran Sharma,+91 00000 00473,24,54.25,Month-to-month,DSL,Yes,No,Electronic check
+TP-1474,Farhan Mishra,+91 00000 00474,16,48.85,Month-to-month,DSL,No,No,Mailed check
+TP-1475,Meera Mishra,+91 00000 00475,3,91.4,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1476,Shreya Patel,+91 00000 00476,6,45.4,Month-to-month,DSL,Yes,No,Credit card (automatic)
+TP-1477,Rohan Patel,+91 00000 00477,44,50.2,Month-to-month,DSL,No,No,Mailed check
+TP-1478,Divya Mishra,+91 00000 00478,45,109.4,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1479,Karan Khan,+91 00000 00479,9,29.35,Month-to-month,DSL,No,Yes,Mailed check
+TP-1480,Arjun Desai,+91 00000 00480,5,49.35,Month-to-month,DSL,No,Yes,Electronic check
+TP-1481,Isha Iyer,+91 00000 00481,66,85.95,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1482,Pranav Iyer,+91 00000 00482,44,89.55,Month-to-month,Fiber optic,No,No,Mailed check
+TP-1483,Divya Khan,+91 00000 00483,9,82.89,One year,Fiber optic,Yes,No,Electronic check
+TP-1484,Neha Yadav,+91 00000 00484,44,94.3,Month-to-month,Fiber optic,Yes,No,Electronic check
+TP-1485,Mohit Joshi,+91 00000 00485,55,100.1,Month-to-month,Fiber optic,Yes,No,Electronic check
+TP-1486,Harsh Khan,+91 00000 00486,32,20.45,Two year,No,No internet service,No internet service,Mailed check
+TP-1487,Vikram Joshi,+91 00000 00487,14,25.0,Two year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1488,Divya Mishra,+91 00000 00488,2,19.55,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1489,Sana Verma,+91 00000 00489,2,80.55,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1490,Farhan Singh,+91 00000 00490,62,19.1,One year,No,No internet service,No internet service,Credit card (automatic)
+TP-1491,Simran Joshi,+91 00000 00491,2,20.15,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1492,Harsh Gupta,+91 00000 00492,12,55.05,Month-to-month,DSL,No,No,Bank transfer (automatic)
+TP-1493,Harsh Singh,+91 00000 00493,2,44.0,Month-to-month,DSL,No,No,Electronic check
+TP-1494,Gauri Mehta,+91 00000 00494,28,19.4,Month-to-month,No,No internet service,No internet service,Electronic check
+TP-1495,Vikram Patel,+91 00000 00495,34,24.15,One year,No,No internet service,No internet service,Credit card (automatic)
+TP-1496,Arjun Bhatt,+91 00000 00496,67,19.35,Two year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1497,Dev Singh,+91 00000 00497,44,35.2,One year,DSL,No,Yes,Credit card (automatic)
+TP-1498,Dev Jain,+91 00000 00498,28,79.5,Month-to-month,Fiber optic,Yes,No,Electronic check
+TP-1499,Naina Mehta,+91 00000 00499,11,60.2,Month-to-month,DSL,No,No,Mailed check
+TP-1500,Akash Desai,+91 00000 00500,12,20.35,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1501,Zoya Khan,+91 00000 00501,5,50.7,Month-to-month,DSL,No,No,Electronic check
+TP-1502,Farhan Sharma,+91 00000 00502,54,24.05,One year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1503,Manish Shah,+91 00000 00503,2,45.3,Month-to-month,DSL,No,No,Mailed check
+TP-1504,Chetan Kulkarni,+91 00000 00504,5,79.9,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1505,Sanjay Saxena,+91 00000 00505,73,114.1,Two year,Fiber optic,Yes,Yes,Credit card (automatic)
+TP-1506,Priya Kulkarni,+91 00000 00506,5,78.9,Month-to-month,Fiber optic,No,No,Mailed check
+TP-1507,Shreya Joshi,+91 00000 00507,55,89.8,Month-to-month,Fiber optic,No,Yes,Mailed check
+TP-1508,Priya Menon,+91 00000 00508,60,25.45,Two year,No,No internet service,No internet service,Mailed check
+TP-1509,Gauri Desai,+91 00000 00509,35,88.85,Month-to-month,Fiber optic,No,No,Mailed check
+TP-1510,Naina Jain,+91 00000 00510,64,81.55,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1511,Mohit Rao,+91 00000 00511,2,41.26,One year,DSL,Yes,No,Mailed check
+TP-1512,Sanjay Saxena,+91 00000 00512,61,89.45,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1514,Chetan Reddy,+91 00000 00514,58,74.35,Two year,DSL,No,Yes,Bank transfer (automatic)
+TP-1515,Nikhil Shah,+91 00000 00515,22,20.35,One year,No,No internet service,No internet service,Mailed check
+TP-1516,Meera Khan,+91 00000 00516,21,20.65,One year,No,No internet service,No internet service,Mailed check
+TP-1517,Divya Bansal,+91 00000 00517,58,53.75,Month-to-month,DSL,No,Yes,Electronic check
+TP-1518,Bhavna Patel,+91 00000 00518,70,61.45,Two year,DSL,No,No,Credit card (automatic)
+TP-1519,Nikhil Gupta,+91 00000 00519,72,25.95,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1520,Isha Pandey,+91 00000 00520,9,19.55,Month-to-month,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1521,Karan Joshi,+91 00000 00521,2,71.35,Month-to-month,Fiber optic,No,No,Mailed check
+TP-1522,Farhan Pandey,+91 00000 00522,13,79.2,One year,DSL,Yes,Yes,Electronic check
+TP-1523,Tara Gupta,+91 00000 00523,6,20.45,Two year,No,No internet service,No internet service,Mailed check
+TP-1524,Gauri Kulkarni,+91 00000 00524,27,26.0,One year,No,No internet service,No internet service,Mailed check
+TP-1525,Deepa Menon,+91 00000 00525,68,111.2,Two year,Fiber optic,Yes,No,Bank transfer (automatic)
+TP-1526,Tara Pandey,+91 00000 00526,28,56.7,Month-to-month,DSL,No,Yes,Mailed check
+TP-1527,Chetan Desai,+91 00000 00527,28,93.2,Month-to-month,DSL,No,No,Mailed check
+TP-1528,Akash Verma,+91 00000 00528,73,19.4,Two year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1529,Isha Iyer,+91 00000 00529,9,51.05,Month-to-month,DSL,No,No,Electronic check
+TP-1530,Simran Iyer,+91 00000 00530,43,97.1,One year,Fiber optic,No,Yes,Electronic check
+TP-1531,Dev Gupta,+91 00000 00531,5,84.6,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1532,Kavya Bansal,+91 00000 00532,33,18.95,Two year,No,No internet service,No internet service,Mailed check
+TP-1533,Pranav Khan,+91 00000 00533,60,99.5,Two year,Fiber optic,No,No,Credit card (automatic)
+TP-1534,Yash Saxena,+91 00000 00534,55,65.25,One year,DSL,Yes,No,Bank transfer (automatic)
+TP-1536,Sanjay Desai,+91 00000 00536,65,49.85,Two year,DSL,Yes,No,Electronic check
+TP-1537,Chetan Chauhan,+91 00000 00537,11,70.1,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1538,Aditi Jain,+91 00000 00538,2,59.85,Month-to-month,DSL,No,No,Electronic check
+TP-1539,Sanjay Saxena,+91 00000 00539,11,88.85,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1540,Karan Mehta,+91 00000 00540,64,104.75,Two year,Fiber optic,No,No,Bank transfer (automatic)
+TP-1541,Sana Sinha,+91 00000 00541,36,89.14,One year,Fiber optic,Yes,No,Electronic check
+TP-1542,Farhan Patel,+91 00000 00542,30,69.05,One year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1543,Nikhil Pandey,+91 00000 00543,17,54.85,Two year,DSL,Yes,Yes,Mailed check
+TP-1544,Sanjay Saxena,+91 00000 00544,10,72.9,Month-to-month,DSL,Yes,No,Mailed check
+TP-1545,Kavya Reddy,+91 00000 00545,62,61.45,Two year,DSL,Yes,No,Bank transfer (automatic)
+TP-1546,Akash Jain,+91 00000 00546,66,69.55,Two year,DSL,No,Yes,Mailed check
+TP-1547,Dev Gupta,+91 00000 00547,54,112.75,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1548,Varun Khan,+91 00000 00548,37,84.75,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1549,Akash Mehta,+91 00000 00549,41,26.2,Month-to-month,No,No internet service,No internet service,Electronic check
+TP-1550,Akash Das,+91 00000 00550,21,19.4,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1551,Karan Khan,+91 00000 00551,15,81.81,One year,Fiber optic,Yes,No,Bank transfer (automatic)
+TP-1552,Dev Pandey,+91 00000 00552,15,44.6,One year,DSL,No,No,Electronic check
+TP-1553,Meera Chauhan,+91 00000 00553,46,20.4,One year,No,No internet service,No internet service,Electronic check
+TP-1554,Shreya Das,+91 00000 00554,4,55.3,Month-to-month,DSL,No,No,Electronic check
+TP-1555,Isha Desai,+91 00000 00555,60,90.3,Two year,DSL,Yes,Yes,Credit card (automatic)
+TP-1556,Vikram Iyer,+91 00000 00556,11,85.95,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1557,Simran Verma,+91 00000 00557,19,78.55,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1558,Dev Agarwal,+91 00000 00558,51,19.35,One year,No,No internet service,No internet service,Mailed check
+TP-1559,Aarav Desai,+91 00000 00559,42,111.15,Two year,Fiber optic,Yes,Yes,Electronic check
+TP-1560,Kavya Das,+91 00000 00560,57,52.7,One year,DSL,No,Yes,Mailed check
+TP-1561,Yash Kulkarni,+91 00000 00561,71,116.55,Two year,Fiber optic,Yes,Yes,Credit card (automatic)
+TP-1562,Simran Agarwal,+91 00000 00562,2,62.96,One year,Fiber optic,Yes,No,Electronic check
+TP-1563,Bhavna Kulkarni,+91 00000 00563,54,105.25,One year,Fiber optic,No,No,Electronic check
+TP-1564,Chetan Das,+91 00000 00564,2,75.35,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1566,Sana Saxena,+91 00000 00566,50,25.25,Two year,No,No internet service,No internet service,Mailed check
+TP-1567,Mohit Desai,+91 00000 00567,6,96.25,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1568,Manish Nair,+91 00000 00568,25,96.55,Two year,Fiber optic,No,No,Electronic check
+TP-1569,Bhavna Kapoor,+91 00000 00569,48,65.0,Two year,DSL,Yes,Yes,Mailed check
+TP-1570,Shreya Khan,+91 00000 00570,2,80.5,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1571,Manish Shah,+91 00000 00571,45,20.05,Two year,No,No internet service,No internet service,Mailed check
+TP-1572,Priya Das,+91 00000 00572,73,109.75,Two year,Fiber optic,Yes,Yes,Mailed check
+TP-1573,Pooja Sinha,+91 00000 00573,59,71.6,Two year,DSL,Yes,Yes,Credit card (automatic)
+TP-1574,Dev Singh,+91 00000 00574,16,19.35,Two year,No,No internet service,No internet service,Mailed check
+TP-1575,Nikhil Patel,+91 00000 00575,3,19.5,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1576,Harsh Bansal,+91 00000 00576,51,108.55,One year,Fiber optic,Yes,Yes,Electronic check
+TP-1577,Aditi Patel,+91 00000 00577,66,61.35,One year,DSL,No,Yes,Bank transfer (automatic)
+TP-1578,Zoya Nair,+91 00000 00578,8,99.8,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1579,Isha Saxena,+91 00000 00579,44,92.55,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1580,Vikram Dutta,+91 00000 00580,41,20.4,Month-to-month,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1581,Ananya Verma,+91 00000 00581,61,60.2,Month-to-month,DSL,Yes,No,Bank transfer (automatic)
+TP-1582,Aditi Singh,+91 00000 00582,73,104.8,Two year,Fiber optic,No,No,Bank transfer (automatic)
+TP-1583,Bhavna Chauhan,+91 00000 00583,10,88.4,Month-to-month,Fiber optic,No,No,Mailed check
+TP-1584,Farhan Jain,+91 00000 00584,57,95.65,One year,Fiber optic,Yes,Yes,Electronic check
+TP-1585,Harsh Agarwal,+91 00000 00585,52,77.5,Month-to-month,Fiber optic,No,Yes,Electronic check
+TP-1586,Simran Sharma,+91 00000 00586,21,25.55,Month-to-month,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1587,Priya Sinha,+91 00000 00587,14,90.32,One year,Fiber optic,Yes,Yes,Electronic check
+TP-1588,Vikram Yadav,+91 00000 00588,27,74.95,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1589,Karan Nair,+91 00000 00589,61,86.18,One year,Fiber optic,Yes,No,Electronic check
+TP-1590,Rohan Patel,+91 00000 00590,27,19.8,One year,No,No internet service,No internet service,Credit card (automatic)
+TP-1591,Sanjay Patel,+91 00000 00591,19,20.05,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1592,Karan Mishra,+91 00000 00592,73,108.3,Two year,Fiber optic,Yes,Yes,Bank transfer (automatic)
+TP-1593,Deepa Verma,+91 00000 00593,73,19.8,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1594,Varun Nair,+91 00000 00594,71,24.05,Two year,No,No internet service,No internet service,Mailed check
+TP-1595,Sana Jain,+91 00000 00595,66,58.9,Two year,DSL,Yes,Yes,Credit card (automatic)
+TP-1596,Karan Mehta,+91 00000 00596,73,114.0,Two year,Fiber optic,Yes,Yes,Electronic check
+TP-1597,Farhan Agarwal,+91 00000 00597,34,20.6,One year,No,No internet service,No internet service,Mailed check
+TP-1598,Kavya Rao,+91 00000 00598,48,55.3,Month-to-month,DSL,No,No,Electronic check
+TP-1599,Divya Rao,+91 00000 00599,57,98.6,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1600,Nikhil Khan,+91 00000 00600,5,20.7,Month-to-month,No,No internet service,No internet service,Credit card (automatic)
+TP-1601,Rhea Sharma,+91 00000 00601,1,54.6,Month-to-month,DSL,Yes,No,Electronic check
+TP-1602,Yash Reddy,+91 00000 00602,1,36.15,Two year,DSL,No,Yes,Bank transfer (automatic)
+TP-1603,Ananya Jain,+91 00000 00603,1,19.55,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1604,Naina Bhatt,+91 00000 00604,1,20.35,One year,No,No internet service,No internet service,Credit card (automatic)
+TP-1605,Kavya Chauhan,+91 00000 00605,1,100.8,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1606,Neha Desai,+91 00000 00606,1,24.75,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1607,Farhan Iyer,+91 00000 00607,1,25.7,Two year,No,No internet service,No internet service,Credit card (automatic)
+TP-1608,Yash Khan,+91 00000 00608,1,49.55,Month-to-month,DSL,No,No,Bank transfer (automatic)
+TP-1609,Neha Sinha,+91 00000 00609,1,55.0,Month-to-month,DSL,No,No,Mailed check
+TP-1610,Aarav Iyer,+91 00000 00610,1,97.55,Month-to-month,Fiber optic,No,Yes,Credit card (automatic)
+TP-1611,Lakshmi Sinha,+91 00000 00611,1,85.75,Month-to-month,Fiber optic,Yes,No,Electronic check
+TP-1612,Rhea Patel,+91 00000 00612,1,115.55,One year,Fiber optic,Yes,Yes,Credit card (automatic)
+TP-1613,Karan Sharma,+91 00000 00613,1,85.0,Two year,DSL,Yes,Yes,Credit card (automatic)
+TP-1614,Deepa Kapoor,+91 00000 00614,1,45.25,Two year,DSL,Yes,No,Mailed check
+TP-1615,Isha Agarwal,+91 00000 00615,1,69.75,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1616,Ananya Saxena,+91 00000 00616,1,79.85,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1617,Vikram Gupta,+91 00000 00617,1,45.3,Month-to-month,DSL,No,No,Electronic check
+TP-1618,Akash Das,+91 00000 00618,1,105.05,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1619,Akash Shah,+91 00000 00619,1,20.8,One year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1620,Aditi Patel,+91 00000 00620,1,93.15,One year,Fiber optic,No,Yes,Electronic check
+TP-1621,Sanjay Dutta,+91 00000 00621,1,75.55,Two year,DSL,Yes,No,Mailed check
+TP-1622,Dev Gupta,+91 00000 00622,1,103.0,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1623,Rohan Verma,+91 00000 00623,1,20.15,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1624,Rohan Gupta,+91 00000 00624,1,99.4,Two year,Fiber optic,Yes,Yes,Electronic check
+TP-1625,Rhea Rao,+91 00000 00625,1,20.45,Month-to-month,No,No internet service,No internet service,Mailed check
+TP-1626,Lakshmi Chauhan,+91 00000 00626,1,62.85,One year,DSL,Yes,Yes,Credit card (automatic)
+TP-1627,Gauri Shah,+91 00000 00627,1,101.85,Month-to-month,Fiber optic,No,Yes,Electronic check
+TP-1628,Mohit Chauhan,+91 00000 00628,1,74.45,Two year,DSL,Yes,No,Mailed check
+TP-1629,Varun Mehta,+91 00000 00629,1,34.5,Month-to-month,DSL,Yes,Yes,Electronic check
+TP-1630,Isha Bansal,+91 00000 00630,1,103.15,One year,Fiber optic,Yes,No,Electronic check
+TP-1631,Neha Menon,+91 00000 00631,1,79.35,Month-to-month,Fiber optic,No,No,Bank transfer (automatic)
+TP-1632,Bhavna Sharma,+91 00000 00632,1,40.15,Month-to-month,DSL,No,No,Mailed check
+TP-1633,Mohit Bhatt,+91 00000 00633,1,100.8,Month-to-month,Fiber optic,No,Yes,Electronic check
+TP-1634,Deepa Gupta,+91 00000 00634,1,20.0,Two year,No,No internet service,No internet service,Mailed check
+TP-1635,Rohan Saxena,+91 00000 00635,1,61.05,Two year,DSL,Yes,Yes,Mailed check
+TP-1636,Shreya Nair,+91 00000 00636,1,75.65,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1637,Varun Jain,+91 00000 00637,1,60.3,One year,DSL,No,Yes,Bank transfer (automatic)
+TP-1638,Nikhil Pandey,+91 00000 00638,1,45.7,Month-to-month,DSL,No,No,Electronic check
+TP-1639,Isha Kulkarni,+91 00000 00639,1,90.55,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1640,Rahul Singh,+91 00000 00640,1,71.3,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1641,Vikram Iyer,+91 00000 00641,1,102.45,Month-to-month,Fiber optic,No,Yes,Electronic check
+TP-1642,Rhea Reddy,+91 00000 00642,1,100.3,One year,Fiber optic,Yes,No,Electronic check
+TP-1643,Vikram Pandey,+91 00000 00643,1,20.1,One year,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1644,Deepa Reddy,+91 00000 00644,1,104.5,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1645,Chetan Joshi,+91 00000 00645,1,33.75,Month-to-month,DSL,No,No,Mailed check
+TP-1646,Meera Reddy,+91 00000 00646,1,30.4,Month-to-month,DSL,No,No,Electronic check
+TP-1647,Chetan Rao,+91 00000 00647,1,104.95,Month-to-month,Fiber optic,Yes,Yes,Bank transfer (automatic)
+TP-1648,Bhavna Kapoor,+91 00000 00648,1,81.5,Month-to-month,Fiber optic,No,No,Mailed check
+TP-1649,Arjun Agarwal,+91 00000 00649,1,19.85,Two year,No,No internet service,No internet service,Mailed check
+TP-1650,Harsh Verma,+91 00000 00650,1,35.45,One year,DSL,Yes,No,Mailed check
+TP-1651,Neha Rao,+91 00000 00651,1,74.4,Two year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1652,Dev Desai,+91 00000 00652,1,98.6,Month-to-month,Fiber optic,No,No,Credit card (automatic)
+TP-1653,Varun Reddy,+91 00000 00653,1,109.65,Two year,Fiber optic,Yes,Yes,Electronic check
+TP-1654,Meera Iyer,+91 00000 00654,1,69.7,Month-to-month,Fiber optic,No,No,Mailed check
+TP-1655,Simran Kulkarni,+91 00000 00655,1,86.45,Two year,DSL,Yes,Yes,Credit card (automatic)
+TP-1656,Akash Sharma,+91 00000 00656,1,113.8,Two year,Fiber optic,Yes,Yes,Bank transfer (automatic)
+TP-1657,Kavya Khan,+91 00000 00657,1,74.65,One year,DSL,Yes,Yes,Credit card (automatic)
+TP-1658,Karan Iyer,+91 00000 00658,1,59.0,Month-to-month,DSL,No,No,Electronic check
+TP-1659,Nikhil Iyer,+91 00000 00659,1,68.45,One year,DSL,Yes,Yes,Credit card (automatic)
+TP-1660,Mohit Bhatt,+91 00000 00660,1,36.5,Month-to-month,DSL,No,No,Bank transfer (automatic)

@@ -90,6 +90,40 @@ def save_settings(values):
                         [(k, json.dumps(v)) for k, v in values.items()])
 
 
+def summary():
+    """What the database holds, for the Data page."""
+    with db() as con:
+        n = lambda t: con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]  # noqa: E731
+        size = con.execute("SELECT page_count*page_size FROM pragma_page_count(), pragma_page_size()").fetchone()[0]
+        lists = con.execute("SELECT b.id, b.filename, b.created_at, b.created_by, s.customers, s.at_risk FROM batches b "
+                            "LEFT JOIN batch_stats s ON s.batch_id=b.id ORDER BY b.id DESC LIMIT 12").fetchall()
+        return {"size": size, "customers": n("customers"), "offers": n("offers"), "events": n("offer_events"), "lists": n("batches"),
+                "recent_lists": [dict(r) for r in lists]}
+
+
+def backup(path):
+    """A complete copy that is safe to make while people are working. Sign-in sessions are left out."""
+    with db() as con:
+        copy = sqlite3.connect(path)
+        try:
+            con.backup(copy)
+            copy.execute("DELETE FROM sessions")
+            copy.commit()
+            copy.execute("VACUUM")
+        finally:
+            copy.close()
+
+
+def delete_customer(customer_id):
+    """Erase one person: details, risk scores, offers and call notes. Totals without names are kept."""
+    with db() as con:
+        con.execute("PRAGMA secure_delete=ON")  # Overwrite the old bytes instead of only marking them as free.
+        found = sum(con.execute(f"DELETE FROM {t} WHERE customer_id=?", (customer_id,)).rowcount
+                    for t in ("offer_events", "offers", "scores", "customers"))
+        con.execute("DELETE FROM batches WHERE id=(SELECT MAX(id) FROM batches) AND NOT EXISTS (SELECT 1 FROM customers WHERE batch_id=batches.id)")
+    return found > 0
+
+
 def latest_batch(con):
     return con.execute("SELECT * FROM batches ORDER BY id DESC LIMIT 1").fetchone()
 

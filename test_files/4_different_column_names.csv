@@ -1,0 +1,21 @@
+Reference,Person,Contact,Stay,Rental,Scheme,Line,Helpdesk,Safety pack,Settled through
+TP-1681,Aarav Agarwal,+91 00000 00681,71,108.55,Two year,Fiber optic,Yes,Yes,Credit card (automatic)
+TP-1682,Meera Menon,+91 00000 00682,30,101.5,Month-to-month,Fiber optic,Yes,No,Electronic check
+TP-1683,Dev Joshi,+91 00000 00683,5,49.4,Month-to-month,DSL,No,Yes,Mailed check
+TP-1684,Neha Saxena,+91 00000 00684,13,84.05,Month-to-month,Fiber optic,No,Yes,Electronic check
+TP-1685,Rohan Bhatt,+91 00000 00685,46,105.2,One year,Fiber optic,Yes,Yes,Bank transfer (automatic)
+TP-1686,Karan Gupta,+91 00000 00686,72,55.3,Two year,DSL,No,Yes,Bank transfer (automatic)
+TP-1687,Farhan Shah,+91 00000 00687,1,99.75,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1688,Lakshmi Kulkarni,+91 00000 00688,13,64.75,One year,DSL,No,No,Electronic check
+TP-1689,Zoya Kulkarni,+91 00000 00689,21,77.5,One year,DSL,Yes,Yes,Mailed check
+TP-1690,Rohan Yadav,+91 00000 00690,69,29.8,One year,DSL,No,No,Credit card (automatic)
+TP-1691,Zoya Jain,+91 00000 00691,23,20.3,Month-to-month,No,No internet service,No internet service,Bank transfer (automatic)
+TP-1692,Kavya Bansal,+91 00000 00692,1,84.6,Month-to-month,Fiber optic,No,Yes,Mailed check
+TP-1693,Rohan Kapoor,+91 00000 00693,40,103.75,One year,Fiber optic,Yes,No,Credit card (automatic)
+TP-1694,Aarav Das,+91 00000 00694,43,51.25,One year,DSL,Yes,Yes,Bank transfer (automatic)
+TP-1695,Chetan Bhatt,+91 00000 00695,14,95.8,Month-to-month,Fiber optic,No,No,Electronic check
+TP-1696,Akash Mishra,+91 00000 00696,61,103.95,One year,Fiber optic,No,No,Electronic check
+TP-1697,Dev Verma,+91 00000 00697,67,105.65,Two year,Fiber optic,Yes,No,Bank transfer (automatic)
+TP-1698,Neha Mishra,+91 00000 00698,6,19.7,One year,No,No internet service,No internet service,Mailed check
+TP-1699,Mohit Pandey,+91 00000 00699,27,19.6,Two year,No,No internet service,No internet service,Mailed check
+TP-1700,Sana Jain,+91 00000 00700,9,100.5,Month-to-month,Fiber optic,No,No,Electronic check

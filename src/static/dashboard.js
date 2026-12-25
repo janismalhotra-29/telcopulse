@@ -90,7 +90,7 @@ async function dashboardPage() {
   const ask = () => api("/api/dashboard?" + new URLSearchParams(chosen));
   let [d, diff] = await Promise.all([ask(), api("/api/changes")]);
   if (!d.has_data) return h("div", {}, h("div", { class: "stack" }, h("h1", {}, "Start with your customer list"), h("p", { class: "lead" }, "Your dashboard fills in as soon as a list is loaded. It takes a few seconds.")),
-    h("section", { style: "margin-top:26px" }, uploader(() => { toast("Your customer list is ready"); render(); })), h("section", { class: "sheet", style: "margin-top:26px" }, columnsHelp()));
+    h("section", { style: "margin-top:26px" }, uploader(d => { render(); uploadSummary(d); })), h("section", { class: "sheet", style: "margin-top:26px" }, columnsHelp()));
 
   let trendMode = "risk", barMode = "at_risk", turn = 0;
   const dots = {}, donut = {}, trend = {}, contract = {}, internet = {}, why = {}, spread = {};

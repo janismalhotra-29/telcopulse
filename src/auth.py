@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, HTTPException, Request
 
+from src import demo
 from src.store import db, now
 
 COOKIE = "telcopulse_session"
@@ -116,6 +117,8 @@ def is_tester(request):
 
 
 def session_user(request: Request):
+    if demo.on():
+        return {"id": 0, "username": "Visitor", "role": "admin"}  # What visitors may change is limited in demo.py.
     if is_tester(request):
         return {"id": 0, "username": "Tester", "role": "admin"}
     token = request.cookies.get(COOKIE)

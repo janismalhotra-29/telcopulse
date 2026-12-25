@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from src import auth, calls, config, insights, service, store
+from src import auth, calls, config, demo, insights, service, store
 from src.drift import detect_drift
 from src.explain import global_importance
 from src.ingest import FIELDS, FileProblem, NeedsMapping, prepare, read_table, scale_free
@@ -40,7 +40,7 @@ async def lifespan(_app):
     store.init()
     auth.bootstrap()
     service.model()
-    if not auth.login_required():
+    if demo.on() or not auth.login_required():
         load_sample_for_testing()
     yield
 
@@ -49,6 +49,9 @@ app = FastAPI(title="TelcoPulse API", version="3.0.0", lifespan=lifespan,
               description="Find telecom customers who may leave, see why, and choose an offer. "
                           "Other systems can call the endpoints under **For your systems** with an `X-API-Key` header.")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+app.middleware("http")(demo.middleware)
 
 
 @app.middleware("http")
@@ -134,14 +137,14 @@ def start_session(request, response, username, password):
 
 @app.get("/api/me", include_in_schema=False)
 def me(request: Request):
-    if not auth.is_tester(request) and not auth.has_users():
+    if not demo.on() and not auth.is_tester(request) and not auth.has_users():
         return {"state": "setup", "needs_code": not auth.is_this_computer(request)}
     user = auth.session_user(request)
     if not user:
         return {"state": "signed_out"}
     s = get_settings()
     return {"state": "signed_in", "username": user["username"], "role": user["role"], "currency": s["currency"], "units_per_usd": s["units_per_usd"],
-            "testing": auth.is_tester(request)}
+            "testing": auth.is_tester(request) and not demo.on(), "demo": demo.on()}
 
 
 @app.post("/api/setup", include_in_schema=False)

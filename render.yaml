@@ -1,0 +1,10 @@
+# One-click public demo on Render's free plan: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: telcopulse
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: TELCOPULSE_DEMO
+        value: "on"

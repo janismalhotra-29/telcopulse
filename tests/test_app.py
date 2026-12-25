@@ -407,3 +407,54 @@ def test_an_older_database_is_upgraded(loaded):
     store.init()
     q = queue(loaded)
     assert q["counts"]["ready"] == 2 and call(loaded, q["ready"][0], "stayed").status_code == 200
+
+
+# ---------- Public demo ----------
+@pytest.fixture
+def demo_site(monkeypatch):
+    monkeypatch.setenv("TELCOPULSE_DEMO", "on")
+    with TestClient(app, client=("203.0.113.9", 5000)) as c:
+        yield c
+
+
+def test_demo_visitors_do_not_see_each_other(demo_site):
+    from src import store
+    me = demo_site.get("/api/me").json()
+    assert me["state"] == "signed_in" and me["demo"] is True
+    approve_top(demo_site, 3)
+    call(demo_site, queue(demo_site)["ready"][0], "stayed", note="Mine only")
+    assert demo_site.get("/api/results").json()["total"] == 3
+    other = TestClient(app, client=("203.0.113.10", 5000))
+    other.get("/api/me")
+    assert other.get("/api/results").json()["total"] == 0 and other.get("/api/dashboard").json()["customers"] == 1409
+    with store.db() as con:
+        assert con.execute("SELECT COUNT(*) FROM offers").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("method,path", [("post", "/api/upload"), ("post", "/api/upload/sample"), ("post", "/predict/bulk"), ("post", "/api/admin/retrain"),
+                                         ("put", "/api/admin/settings"), ("post", "/api/admin/keys"), ("post", "/api/admin/team"), ("post", "/api/setup"),
+                                         ("delete", "/api/admin/keys/1"), ("post", "/api/offers/../upload")])
+def test_demo_blocks_uploads_and_settings(demo_site, method, path):
+    demo_site.get("/api/me")
+    assert demo_site.request(method, path).status_code == 403
+
+
+def test_demo_needs_a_session_to_change_anything(demo_site):
+    assert demo_site.post("/api/offers", json={"customer_ids": ["x"]}).status_code == 409
+    demo_site.cookies.set("telcopulse_demo", "../../etc/passwd")
+    assert demo_site.post("/api/offers", json={"customer_ids": ["x"]}).status_code == 409
+    assert demo_site.post("/predict", json=ROW).status_code == 200
+
+
+def test_demo_removes_the_oldest_visitor(demo_site, monkeypatch):
+    from src import demo
+    monkeypatch.setattr(demo, "MAX_VISITORS", 2)
+    people = [TestClient(app) for _ in range(3)]
+    for p in people:
+        p.get("/api/me")
+    assert people[0].post("/api/offers", json={"customer_ids": ["x"]}).status_code == 409
+    assert people[2].post("/api/offers", json={"customer_ids": ["x"]}).status_code == 200
+
+
+def test_demo_is_off_by_default(visitor):
+    assert visitor.get("/api/me").json()["state"] == "setup"

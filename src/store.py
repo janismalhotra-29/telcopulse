@@ -3,6 +3,7 @@ import json
 import os
 import sqlite3
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 
 from src import config
@@ -42,13 +43,16 @@ SCORES = """INSERT OR IGNORE INTO scores SELECT c.batch_id, c.customer_id, c.pro
 STATUSES = ("to_call", "called", "stayed", "left")
 
 
+current = ContextVar("database", default=None)  # Set per request in the public demo, otherwise the normal database.
+
+
 def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 @contextmanager
 def db():
-    con = sqlite3.connect(config.DB_PATH, timeout=15)
+    con = sqlite3.connect(current.get() or config.DB_PATH, timeout=15)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys=ON")
     try:

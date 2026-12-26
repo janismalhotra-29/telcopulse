@@ -83,7 +83,9 @@ function drawBar(waiting) {
   bar.hidden = topBar.hidden = false;
   const toStart = () => { introAgain = true; };  // The link itself then opens the dashboard, which plays the start page first.
   bar.replaceChildren(h("a", { class: "logo", href: "/", title: "Go to the start page", onclick: toStart }, bars(), h("span", {}, "TelcoPulse", h("small", {}, "Customer retention"))),
-    h("nav", { "aria-label": "Main" }, h("a", { href: "/", onclick: toStart }, icon("start"), h("span", {}, "Start page")), ["/", "/trends", "/customers", "/calls", "/planner", "/check", "/analytics", "/results"].map(link)),
+    h("nav", { "aria-label": "Main" }, h("a", { href: "/", onclick: toStart }, icon("start"), h("span", {}, "Start page")), ["/"].map(link)),
+    h("nav", { "aria-label": "Daily work" }, h("p", {}, "Daily work"), ["/customers", "/calls", "/planner", "/results"].map(link)),
+    h("nav", { "aria-label": "Learn more" }, h("p", {}, "Learn more"), ["/trends", "/check", "/analytics"].map(link)),
     me.role === "admin" && h("nav", { "aria-label": "System" }, h("p", {}, "System"), ["/model", "/monitoring", "/admin"].map(link)),
     champion && h("a", { class: "champion", href: "/model" }, h("strong", {}, "Model in use"), h("span", {}, champion.algorithm), h("span", {}, `ROC-AUC ${pct1(champion.metrics.roc_auc)}`)));
   topBar.replaceChildren(h("button", { class: "burger", "aria-label": "Open the menu", onclick: () => document.body.classList.toggle("menu") }, h("i"), h("i"), h("i")),

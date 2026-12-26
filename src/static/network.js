@@ -64,7 +64,7 @@ async function buildScene() {
     city.traverse(x => { if (x.isInstancedMesh) x.dispose(); else if (x.isSprite || x.userData.own) x.material.dispose(); }); city.clear(); places = []; pulses = []; stacks = [];
     const level = v => v >= cuts[1] ? "HIGH" : v >= cuts[0] ? "MEDIUM" : "LOW", order = Object.keys(CONTRACT_NAME).flatMap(c => ["Fiber optic", "DSL", "No"].map(i => groups.find(g => g.contract === c && g.internet === i))).filter(Boolean);
     const sized = order.map(g => { const n = Math.ceil(Math.sqrt(g.blocks.length)), gap = Math.min(.5, 3.2 / n); return { g, n, gap, size: n * gap + .5 }; });  // Very large groups are drawn smaller so they never touch the next one.
-    const levels = { HIGH: [], MEDIUM: [], LOW: [] }, wide = W / H > 1.45;
+    const levels = { HIGH: [], MEDIUM: [], LOW: [] }, wide = W / H > 1.65;
     for (const d of sized) {
       const a = STAND[Object.keys(CONTRACT_NAME).indexOf(d.g.contract) * 3 + ["Fiber optic", "DSL", "No"].indexOf(d.g.internet)], x = Math.cos(a) * (tall ? 4.9 : wide ? 9.2 : 7.7), z = Math.sin(a) * (tall ? 7.6 : 6.6);
       const plate = put(tile, M.plate, x, .1, z, city); plate.scale.set(d.size, .2, d.size);
@@ -86,12 +86,12 @@ async function buildScene() {
   function grow() { for (const { m, list } of stacks) { list.forEach((b, i) => { const t = Math.max(0, Math.min(1, (risen - b.wait) / .5)), y = Math.max(.02, b.y * (1 - (1 - t) ** 3)); o.position.set(b.x, .2 + y / 2, b.z); o.quaternion.identity(); o.scale.set(b.w, y, b.w); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.instanceMatrix.needsUpdate = true; } renderer.shadowMap.needsUpdate = true; }
   renderer.shadowMap.autoUpdate = false;
   function look(side) {
-    const home = tall ? Math.max(29, 23.5 * H / W) : shot ? 25.5 + Math.max(0, 1.6 - (W - side) / H) * 11.5 : 22.6 + Math.max(0, 1.7 - W / H) * 11, s = shot, far = s ? home + (s.far * (tall ? 1.3 : 1) - home) * s.film : home, k = s ? s.film : 0, dark = s ? s.dark : 0;
+    const home = tall ? Math.max(29, 23.5 * H / W) : shot ? 25.5 + Math.max(0, 1.6 - (W - side) / H) * 11.5 : 24.4 + Math.max(0, 1.6 - W / H) * 9, s = shot, far = s ? home + (s.far * (tall ? 1.3 : 1) - home) * s.film : home, k = s ? s.film : 0, dark = s ? s.dark : 0;
     sky.visible = pool.visible = !!s; pool.material.opacity = .2 + .6 * dark; sky.material.color.setScalar(.35 + .65 * dark); world.fog.color.copy(night).lerp(dusk, dark); world.fog.near = (tall ? 40 : 30) * (1 - k) + 14 * k; world.fog.far = (tall ? 75 : 58) * (1 - k) + 60 * k;
     sun.intensity = 3.1 - 2.1 * dark; air.intensity = 1.15 - .55 * dark; warm.intensity = 26 + 60 * dark; warm.distance = 9 + 8 * dark; M.LOW.emissiveIntensity = dark * 1.1;
     M.LOW.color.copy(pale).lerp(dim, s ? s.focus : 0); M.HIGH.emissiveIntensity = .55 + (s ? s.focus * (.35 + .3 * Math.sin(s.time * 3.2)) : 0);
     if (s) { yaw = s.yaw; tilt = s.tilt; }
-    camera.position.set(Math.sin(yaw) * Math.cos(tilt) * far, Math.sin(tilt) * far, Math.cos(yaw) * Math.cos(tilt) * far); camera.lookAt(0, (tall ? .4 : 1.15) * (1 - k) + (s ? s.aim : 0) * k, 0); camera.aspect = W / H; camera.setViewOffset(W, H, -side / 2, (tall ? 0 : shot ? 40 : H * .06) * (1 - k) + (s && tall ? H * .17 : 0), W, H); camera.updateProjectionMatrix();
+    camera.position.set(Math.sin(yaw) * Math.cos(tilt) * far, Math.sin(tilt) * far, Math.cos(yaw) * Math.cos(tilt) * far); camera.lookAt(0, (tall ? .4 : 1.15) * (1 - k) + (s ? s.aim : 0) * k, 0); camera.aspect = W / H; camera.setViewOffset(W, H, -side / 2, (tall ? 0 : shot ? 40 : H * .095) * (1 - k) + (s && tall ? H * .17 : 0), W, H); camera.updateProjectionMatrix();
   }
   const at = new T.Vector3(), ray = new T.Raycaster(), mouse = new T.Vector2();
   return { canvas, populate,
@@ -115,10 +115,10 @@ async function buildScene() {
 
 /* The scene in its own panel, with the customer groups listed beside it. It is only redrawn when something changes. */
 function customerNetwork(getData, act, onReplay) {
-  const view = h("div", { class: "net-view" }), tag = h("div", { class: "net-tag", hidden: true }), list = h("ul", { class: "net-list" }), note = h("p", { class: "net-note" });
+  const view = h("div", { class: "net-view" }), tag = h("div", { class: "net-tag", hidden: true }), list = h("ul", { class: "net-list" }), all = h("button", { class: "link", type: "button", onclick: () => { whole = !whole; fill(false); } }), note = h("p", { class: "net-note" });
   const reset = h("button", { class: "link", type: "button", hidden: true, onclick: () => { S.home(); reset.hidden = true; wake(); } }, "Reset view"), replay = h("button", { class: "link", type: "button", onclick: onReplay }, "Go to the start page"), pause = h("button", { class: "link", type: "button", onclick: () => { alive = !alive; pause.textContent = alive ? "Pause" : "Play"; wake(60); } }, "Pause");
-  const box = h("div", { class: "net" }, view, h("div", { class: "net-side" }, h("h2", {}, "Customer groups"), list, h("div", { class: "net-foot" }, note, h("div", { class: "row" }, replay, !calmMotion && pause, reset))));
-  let S = null, shown = false, seen = true, frame = 0, last = 0, until = 0, drag = null, over = null, picked = null, W = 0, H = 0, alive = !calmMotion, clock = 0, slow = 0, moved = 0;
+  const box = h("div", { class: "net" }, view, h("div", { class: "net-side" }, h("h2", {}, "Which groups are at risk?"), list, all, h("div", { class: "net-foot" }, note, h("div", { class: "row" }, replay, !calmMotion && pause, reset))));
+  let S = null, shown = false, seen = true, frame = 0, last = 0, until = 0, drag = null, over = null, picked = null, whole = false, W = 0, H = 0, alive = !calmMotion, clock = 0, slow = 0, moved = 0;
   // Never draw while the page is being scrolled, so scrolling stays smooth.
   addEventListener("scroll", () => { moved = performance.now(); }, { passive: true });
   const same = (a, b) => a && b && a.contract === b.contract && a.internet === b.internet;
@@ -140,7 +140,9 @@ function customerNetwork(getData, act, onReplay) {
   const light = g => { if (over === g) return; over = g; for (const li of list.children) li.firstChild.classList.toggle("lit", li.g === g); wake(60); };
   function fill(grow) {
     const N = getData().network; if (S) S.populate(N.groups, getData().cuts, grow && !calmMotion); over = null;
-    list.replaceChildren(...[...N.groups].sort((a, b) => b.at_risk - a.at_risk || b.customers - a.customers).map(g => { const li = h("li", {}, h("button", { type: "button", "aria-pressed": String(g === picked), onclick: () => act(g === picked ? null : g), onmouseenter: () => light(g), onmouseleave: () => light(null), onfocus: () => light(g), onblur: () => light(null) },
+    const sorted = [...N.groups].sort((a, b) => b.at_risk - a.at_risk || b.customers - a.customers), some = Math.max(4, sorted.indexOf(picked) + 1), hide = sorted.length - some;
+    all.hidden = hide < 1; all.textContent = whole ? "Show fewer groups" : `Show ${hide} more groups`;
+    list.replaceChildren(...(whole ? sorted : sorted.slice(0, some)).map(g => { const li = h("li", {}, h("button", { type: "button", "aria-pressed": String(g === picked), onclick: () => act(g === picked ? null : g), onmouseenter: () => light(g), onmouseleave: () => light(null), onfocus: () => light(g), onblur: () => light(null) },
       h("span", {}, groupName(g)), h("b", { class: "num" }, n0(g.at_risk)), h("i", { class: "num" }, `of ${n0(g.customers)}`), h("u", { class: tone(g), style: `width:${g.at_risk / g.customers * 100}%` }))); li.g = g; return li; }));
     note.textContent = `1 building is ${plural(N.per_block, "customer")}. Taller means more likely to leave.`; wake();
   }

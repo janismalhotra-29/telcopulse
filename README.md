@@ -14,7 +14,7 @@ Most churn projects stop at a prediction. TelcoPulse goes on to the decision: wh
 
 ## Results
 
-Measured once on 1,409 real customers that the model never saw in training.
+Measured once on 1,409 customers from a public IBM sample dataset that the model never saw in training.
 
 | ROC-AUC | Leavers caught (recall) | Precision | Left in the high-risk group | Left in the low-risk group |
 | :---: | :---: | :---: | :---: | :---: |
@@ -85,7 +85,7 @@ The [guide](docs/GUIDE.md) covers the file format, API, training, hosting and co
 
 ## Limits
 
-The data is the public [IBM Telco Customer Churn](https://github.com/IBM/telco-customer-churn-on-icp4d) dataset: 7,043 customers and no dates. Offer effects are patterns in past customers, not proof that an offer makes someone stay. A company should train on its own customers and test offers with a control group.
+The data is the public [IBM Telco Customer Churn](https://github.com/IBM/telco-customer-churn-on-icp4d) dataset: 7,043 customers and no dates. IBM made it as a sample about a fictional company, so results on real customers will differ. Offer effects are patterns in past customers, not proof that an offer makes someone stay. A company should train on its own customers and test offers with a control group.
 
 ## Project information
 

@@ -84,7 +84,7 @@ async function buildScene() {
   function grow() { for (const { m, list } of stacks) { list.forEach((b, i) => { const t = Math.max(0, Math.min(1, (risen - b.wait) / .5)), y = Math.max(.02, b.y * (1 - (1 - t) ** 3)); o.position.set(b.x, .2 + y / 2, b.z); o.quaternion.identity(); o.scale.set(b.w, y, b.w); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.instanceMatrix.needsUpdate = true; } renderer.shadowMap.needsUpdate = true; }
   renderer.shadowMap.autoUpdate = false;
   function look(side) {
-    const home = tall ? Math.max(29, 23.5 * H / W) : 25.5 + Math.max(0, 1.6 - (W - side) / H) * 9, s = shot, far = s ? home + (s.far * (tall ? 1.3 : 1) - home) * s.film : home, k = s ? s.film : 0, dark = s ? s.dark : 0;
+    const home = tall ? Math.max(29, 23.5 * H / W) : 25.5 + Math.max(0, 1.6 - (W - side) / H) * 11.5, s = shot, far = s ? home + (s.far * (tall ? 1.3 : 1) - home) * s.film : home, k = s ? s.film : 0, dark = s ? s.dark : 0;
     sky.visible = pool.visible = !!s; pool.material.opacity = .2 + .6 * dark; sky.material.color.setScalar(.35 + .65 * dark); world.fog.color.copy(night).lerp(dusk, dark); world.fog.near = (tall ? 40 : 30) * (1 - k) + 14 * k; world.fog.far = (tall ? 75 : 58) * (1 - k) + 60 * k;
     sun.intensity = 3.1 - 2.1 * dark; air.intensity = 1.15 - .55 * dark; warm.intensity = 26 + 60 * dark; warm.distance = 9 + 8 * dark; M.LOW.emissiveIntensity = dark * 1.1;
     M.LOW.color.copy(pale).lerp(dim, s ? s.focus : 0); M.HIGH.emissiveIntensity = .55 + (s ? s.focus * (.35 + .3 * Math.sin(s.time * 3.2)) : 0);
@@ -112,7 +112,7 @@ async function buildScene() {
 function customerNetwork(getData, act, onReplay) {
   const still = matchMedia("(prefers-reduced-motion:reduce)").matches, labels = h("div", { class: "net-labels" }), card = h("div", { class: "net-card", hidden: true }), view = h("div", { class: "net-view" }), box = h("div", { class: "net" }, view), note = h("p", { class: "net-note" });
   const pause = h("button", { class: "hero-pause", type: "button", onclick: () => { run = !run; pause.textContent = run ? "Pause" : "Play"; wake(); } }, "Pause"), reset = h("button", { class: "hero-pause", type: "button", onclick: () => { scene3d.home(); wake(1500); } }, "Reset view"), replay = h("button", { class: "hero-pause", type: "button", onclick: onReplay }, "Watch intro");
-  let run = !still, shown = false, seen = true, frame = 0, last = 0, clock = 0, busy = 0, drag = null, open = null, tags = [], timed = 0, slow = 0, W = 0, H = 0, S = null, side = () => W > 1000 ? Math.min(430, W * .37) : 0;
+  let run = !still, shown = false, seen = true, frame = 0, last = 0, clock = 0, busy = 0, drag = null, open = null, tags = [], timed = 0, slow = 0, W = 0, H = 0, S = null, side = () => matchMedia("(min-width:1181px)").matches ? Math.min(430, W * .39) : 0;
   function place() {
     for (const { el, p } of tags) { const s = S.screen(p); const half = el.offsetWidth / 2 + 6; el.style.transform = `translate(${Math.max(side() + half + 14, Math.min(W - half, s.x))}px,${s.y}px) translate(-50%,-100%)`; el.style.opacity = s.x < side() - 40 || s.x > W + 10 ? 0 : 1; }
     if (open) { const p = S.places().find(q => q.g === open); if (p) { const s = S.screen(p), cw = card.offsetWidth, ch = card.offsetHeight; card.style.transform = `translate(${Math.max(side() + 12, Math.min(W - cw - 14, s.x + 84 + cw > W ? s.x - cw - 70 : s.x + 84))}px,${Math.max(14, Math.min(H - ch - 14, s.y - ch / 2))}px)`; } }

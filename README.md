@@ -8,6 +8,10 @@
 
 **A machine learning web app that finds telecom customers who are about to leave, explains why, and helps the team keep them.**
 
+### [Try the live demo](https://telcopulse-85m7.onrender.com)
+
+No login needed. The first load can take about a minute, because the free server sleeps when nobody is using it.
+
 ![Tour of TelcoPulse: dashboard, call queue, prediction, campaign planner and model performance](docs/images/tour.gif)
 
 Most churn projects stop at a prediction. TelcoPulse goes on to the decision: which customers to call within a budget, what to offer each one, what to say, and whether it worked.

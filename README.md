@@ -1,6 +1,6 @@
 # TelcoPulse: customer churn prediction and retention
 
-[![Tests](https://github.com/janismalhotra-29/churn-mlops-pipeline/actions/workflows/main.yml/badge.svg)](https://github.com/janismalhotra-29/churn-mlops-pipeline/actions/workflows/main.yml)
+[![Tests](https://github.com/janismalhotra-29/telcopulse/actions/workflows/main.yml/badge.svg)](https://github.com/janismalhotra-29/telcopulse/actions/workflows/main.yml)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688)
 ![LightGBM](https://img.shields.io/badge/LightGBM-7a1f35)
@@ -82,8 +82,8 @@ flowchart LR
 You need Python 3.13. On Windows, double-click `start.bat`. On any system:
 
 ```bash
-git clone https://github.com/janismalhotra-29/churn-mlops-pipeline.git
-cd churn-mlops-pipeline
+git clone https://github.com/janismalhotra-29/telcopulse.git
+cd telcopulse
 python -m venv venv
 venv\Scripts\activate          # Mac or Linux: source venv/bin/activate
 pip install -r requirements.txt

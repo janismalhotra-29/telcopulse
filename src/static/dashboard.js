@@ -134,7 +134,7 @@ async function dashboardPage() {
     if (why.chart) { why.chart.data.labels = d.reasons.map(r => r.name); setData(why, [d.reasons.map(r => r.customers)]); }
     setData(spread, [d.spread]);
     if (dots.chart) { dots.chart.data.datasets = mapSets(); dots.chart.update(); }
-    mapNote.textContent = mapText(); space.update(); cloud.update();
+    mapNote.textContent = mapText(); space.update(); cloud.update(); net.update(chosen);
   }
   function draw() {
     const filtered = Object.values(chosen).some(Boolean), r = d.results.counts;
@@ -189,19 +189,24 @@ async function dashboardPage() {
     h("div", { class: "tablewrap" }, h("table", { "aria-label": "Customers to call first, with their risk and offer" }, top)));
   // The first tab holds only what a manager needs at a glance. Everything else is on the second.
   const space = customerSpace(() => d.map, openId), cloud = customerSpace(() => d.map, openId, true);
+  const net = customerNetwork(() => d, g => { chosen.contract = selects.contract.value = g.contract; chosen.internet = selects.internet.value = g.internet; openFilters(); load(); });
+  // Browsers without 3D get the simpler customer map in the same place.
+  const intro = h("p", {}, "Each block is a group of your customers. The tall red buildings are the people most likely to leave."), showHero = on => (net.el.isConnected ? net : cloud).show(on);
+  const startHero = () => net.start(() => { net.el.replaceWith(cloud.el); hero.classList.add("flat"); intro.textContent = "Every ball is one of your customers. The higher it sits, the more likely they are to leave."; cloud.show(!hero.hidden); });
   const overview = h("div", { class: "fit" }, cTrend, cDonut, cWhy, cTop);
   const more = h("div", { class: "cards", hidden: true }, cContract, cInternet, chartCard("Customer map", null, 380, () => ({ type: "scatter", data: { datasets: mapSets() }, options: { onClick: (_e, els) => openDot(els), onHover: pointer, animation: false, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: x => ` ${x.raw.id}: ${x.parsed.y}% chance of leaving, ${money(x.parsed.x, true)} a month` } } }, scales: { x: { title: { display: true, text: "Monthly bill" }, ticks: { callback: v => short(v) } }, y: { min: 0, max: 100, title: { display: true, text: "Chance of leaving" }, ticks: { callback: v => v + "%" } } } } }), { ref: dots, size: "w8", above: mapNote, noTable: true }),
     h("div", { class: "card w4" }, h("div", { class: "card-head" }, h("h2", {}, "Latest offers"), h("a", { href: "/results" }, "See results")), recent),
     changesCard(diff), historyCard, chartCard("Spread of risk", "How many customers sit at each chance of leaving.", 290, () => ({ type: "bar", data: { labels: d.spread.map((_, i) => `${i * 10}-${i * 10 + 10}%`), datasets: [{ label: "Customers", data: d.spread, backgroundColor: C.main, borderRadius: 4, barPercentage: .92, categoryPercentage: .95 }] }, options: { ...bySide, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } }, y: axisY(n0) } } }), { ref: spread, size: "w12" }));
   const start = new URLSearchParams(location.search).get("view") === "3d" ? "space" : "overview";
-  const tab = segments([["overview", "Overview"], ["more", "More detail"], ["space", "3D view"]], start, k => { overview.hidden = k !== "overview"; more.hidden = k !== "more"; hero.hidden = k === "space"; cloud.show(k !== "space"); space.show(k === "space"); });
+  const tab = segments([["overview", "Overview"], ["more", "More detail"], ["space", "3D view"]], start, k => { overview.hidden = k !== "overview"; more.hidden = k !== "more"; hero.hidden = k === "space"; showHero(k !== "space"); space.show(k === "space"); });
   const filters = h("div", { class: "filters", id: "filters", hidden: !Object.values(chosen).some(Boolean) }, field("Risk", selects.level), field("Contract", selects.contract), field("Internet", selects.internet), field("Time as a customer", selects.tenure_group), clear);
   const filterButton = h("button", { class: "btn slim", "aria-controls": "filters", "aria-expanded": String(!filters.hidden), onclick: () => { filters.hidden = !filters.hidden; filterButton.setAttribute("aria-expanded", String(!filters.hidden)); } }, "Filters");
   openFilters = () => { if (Object.values(chosen).some(Boolean) && filters.hidden) filterButton.click(); };
-  if (start === "space") { overview.hidden = true; waitingMounts.push(() => space.show(true)); } else waitingMounts.push(() => cloud.show(true));
-  const hero = h("section", { class: "hero", hidden: start === "space" }, h("div", { class: "hero-text" }, heading, h("p", {}, "Every ball is one of your customers. The higher it sits, the more likely they are to leave."),
+  if (start === "space") { overview.hidden = true; waitingMounts.push(() => space.show(true)); } else net.show(true);
+  waitingMounts.push(startHero);
+  const hero = h("section", { class: "hero", hidden: start === "space" }, h("div", { class: "hero-text" }, heading, intro,
       h("div", { class: "row" }, h("a", { class: "btn hero-main", href: "/planner" }, "Plan a campaign"), h("a", { class: "btn hero-side", href: "/customers" }, "See who they are")),
-      h("div", { class: "facts3" }, h("div", {}, h("span", {}, "Likely yearly loss"), loss.el), h("div", {}, h("span", {}, "At high risk"), high.el), h("div", {}, h("span", {}, "Average chance"), chance.el), kept)), cloud.el);
+      h("div", { class: "facts3" }, h("div", {}, h("span", {}, "Likely yearly loss"), loss.el), h("div", {}, h("span", {}, "At high risk"), high.el), h("div", {}, h("span", {}, "Average chance"), chance.el), kept)), net.el);
   body.append(overview, more, space.el, h("p", { style: "margin-top:26px" }, h("a", { href: "/report" }, "Print a one-page report")));
   return h("div", { class: "board" }, hero, h("div", { class: "row between board-head" }, tab, h("div", { class: "row" }, h("span", { class: "muted" }, d.is_sample ? "Sample customers. " : `From ${d.filename}. `, "Click a graph to filter."), filterButton)), filters, body);
 }

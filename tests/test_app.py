@@ -197,6 +197,18 @@ def test_dashboard_matches_the_customer_list(loaded):
     assert abs(d["expected_loss"] - o["levels"]["HIGH"]["expected_loss"] - o["levels"]["MEDIUM"]["expected_loss"]) < 1
 
 
+def test_the_opening_scene_holds_every_customer_group(loaded):
+    d = loaded.get("/api/dashboard").json()
+    net = d["network"]
+    assert sum(g["customers"] for g in net["groups"]) == 1409 and sum(g["at_risk"] for g in net["groups"]) == d["at_risk"]
+    for g in net["groups"]:
+        assert len(g["blocks"]) == -(-g["customers"] // net["per_block"]) and g["blocks"] == sorted(g["blocks"], reverse=True)
+    # Choosing one group keeps the others on screen, and a filter with nobody in it is still a valid scene.
+    assert loaded.get("/api/dashboard", params={"contract": "One year"}).json()["network"] == net
+    send(loaded, "tenure,MonthlyCharges,Contract,InternetService\n70,20,2 years,no\n")
+    assert loaded.get("/api/dashboard", params={"level": "HIGH"}).json()["network"]["groups"] == []
+
+
 def test_dashboard_filters(loaded):
     every = {g["name"]: g for g in loaded.get("/api/dashboard").json()["groups"]["contract"]}
     d = loaded.get("/api/dashboard", params={"contract": "One year"}).json()

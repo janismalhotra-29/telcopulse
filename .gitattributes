@@ -1,2 +1,3 @@
 src/static/chart.js linguist-vendored
 *.bat text eol=crlf
+src/static/three.js linguist-vendored

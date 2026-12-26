@@ -22,6 +22,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
+from starlette.middleware.gzip import GZipMiddleware
 
 from src import auth, calls, config, demo, experiment, insights, service, store
 from src.drift import detect_drift
@@ -51,6 +52,7 @@ async def lifespan(_app):
 app = FastAPI(title="TelcoPulse API", version="3.0.0", lifespan=lifespan,
               description="Find telecom customers who may leave, see why, and choose an offer. "
                           "Other systems can call the endpoints under **For your systems** with an `X-API-Key` header.")
+app.add_middleware(GZipMiddleware, minimum_size=2000)  # The 3D engine and long lists travel about four times smaller.
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
@@ -293,6 +295,7 @@ def dashboard(level: Literal["", "HIGH", "MEDIUM", "LOW"] = "", contract: str = 
         history = [x for x in history if x["filename"] != SAMPLE_NAME] or history[-1:]
         recent = [dict(r) for r in con.execute("SELECT * FROM offers ORDER BY updated_at DESC, id DESC LIMIT 5")]
     return {"has_data": True, "filename": b["filename"], "is_sample": b["filename"] == SAMPLE_NAME, "chosen": chosen, **d,
+            "cuts": [service.model()["decision_threshold"], service.model()["high_threshold"]],
             "top": [customer_view(rows[i], found) for i in ids], "recent_offers": recent, "history": history, "results": results(_user)}
 
 

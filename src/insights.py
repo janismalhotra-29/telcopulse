@@ -64,6 +64,18 @@ def dashboard(batch_id, chosen, left_out=()):
                         "expected_loss": round(float(g["expected_loss"].sum()), 2)})
         return out
 
+    def network():
+        """Customer groups for the 3D scene. One block stands for `per_block` customers with a similar risk."""
+        part = df[masks["level"] & masks["tenure_group"]]
+        per = max(1, int(np.ceil(len(part) / 150)))
+        out = []
+        for (contract, internet), g in part.groupby(["contract", "internet"], sort=False):
+            p = np.sort(g["prob"].to_numpy())[::-1]
+            out.append({"contract": contract, "internet": internet, "customers": len(g), "at_risk": int((g["level"] != "LOW").sum()),
+                        "loss": round(float(g["expected_loss"].sum()), 2), "risk": round(float(p.mean()), 4),
+                        "blocks": [round(float(p[i:i + per].mean()), 3) for i in range(0, len(p), per)]})
+        return {"per_block": per, "groups": sorted(out, key=lambda x: -x["loss"])}
+
     sel = pick()
     risky = sel[sel["level"] != "LOW"]
     reasons = risky["reasons"].explode().dropna().value_counts()
@@ -77,6 +89,7 @@ def dashboard(batch_id, chosen, left_out=()):
         "groups": {d: groups(d) for d in DIMENSIONS},
         "reasons": [{"name": k, "customers": int(v)} for k, v in reasons.items()],
         "spread": [int(c) for c in counts],
+        "network": network(),
         "map": [[r.customer_id, r.monthly, round(r.prob * 100, 1), r.level, int(r.tenure)] for r in dots.itertuples()],
         "top_ids": risky[~risky["customer_id"].isin(left_out)].sort_values("expected_loss", ascending=False)["customer_id"].head(6).tolist(),
     }

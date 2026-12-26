@@ -41,7 +41,7 @@ Measured once on 1,409 customers from a public IBM sample dataset that the model
 
 ![3D map of customers. New customers with big bills form a red peak](docs/images/3d-view.png)
 
-*Every ball is a customer. The map turns by itself, and clicking a ball opens that customer. It is drawn on a plain canvas, without a 3D library.*
+*Every ball is a customer. The map turns by itself, and clicking a ball opens that customer. It is drawn on a plain canvas, without a 3D library. The tower scene on the opening screen is modelled in code with Three.js: each building stands for a fixed number of customers, and its height and colour come from the model.*
 
 | Call queue | Model performance |
 | :---: | :---: |
@@ -113,4 +113,4 @@ The data is the public [IBM Telco Customer Churn](https://github.com/IBM/telco-c
 - **Program Coordinator:** Dr. Dilshad Ansari
 - **Head of Department:** Dr. Rama Kant
 
-The font is Plus Jakarta Sans (SIL Open Font License) and the graphs use Chart.js (MIT). Both are included in `src/static`, so the app works without internet access.
+The font is Plus Jakarta Sans (SIL Open Font License) the graphs use Chart.js (MIT), and the opening scene uses Three.js (MIT). All are included in `src/static`, so the app works without internet access.

@@ -98,8 +98,9 @@ function counter(format) {
 async function dashboardPage() {
   const q = new URLSearchParams(location.search);
   const chosen = { level: q.get("level") || "", contract: q.get("contract") || "", internet: q.get("internet") || "", tenure_group: q.get("tenure_group") || "" };
-  const ask = () => api("/api/dashboard?" + new URLSearchParams(chosen));
-  let [d, diff] = await Promise.all([ask(), api("/api/changes")]);
+  const ask = () => api("/api/dashboard?" + new URLSearchParams(chosen)), intro3d = introWanted() ? openIntro() : null;
+  let [d, diff] = await Promise.all([ask(), api("/api/changes")]).catch(e => { intro3d?.close(); throw e; });
+  if (!d.has_data || !d.at_risk) intro3d?.close();
   if (!d.has_data) return h("div", {}, h("div", { class: "stack" }, h("h1", {}, "Start with your customer list"), h("p", { class: "lead" }, "Your dashboard fills in as soon as a list is loaded. It takes a few seconds.")),
     h("section", { style: "margin-top:26px" }, uploader(d => { render(); uploadSummary(d); })), h("section", { class: "sheet", style: "margin-top:26px" }, columnsHelp()));
 
@@ -189,10 +190,10 @@ async function dashboardPage() {
     h("div", { class: "tablewrap" }, h("table", { "aria-label": "Customers to call first, with their risk and offer" }, top)));
   // The first tab holds only what a manager needs at a glance. Everything else is on the second.
   const space = customerSpace(() => d.map, openId), cloud = customerSpace(() => d.map, openId, true);
-  const net = customerNetwork(() => d, g => { chosen.contract = selects.contract.value = g.contract; chosen.internet = selects.internet.value = g.internet; openFilters(); load(); });
+  const net = customerNetwork(() => d, g => { chosen.contract = selects.contract.value = g.contract; chosen.internet = selects.internet.value = g.internet; openFilters(); load(); }, () => { introAgain = true; go("/"); });
   // Browsers without 3D get the simpler customer map in the same place.
   const intro = h("p", {}, "Each block is a group of your customers. The tall red buildings are the people most likely to leave."), showHero = on => (net.el.isConnected ? net : cloud).show(on);
-  const startHero = () => net.start(() => { net.el.replaceWith(cloud.el); hero.classList.add("flat"); intro.textContent = "Every ball is one of your customers. The higher it sits, the more likely they are to leave."; cloud.show(!hero.hidden); });
+  const startHero = async () => { const shown = intro3d && d.at_risk ? await intro3d.play(d, () => net.el) : false; await net.start(() => { net.el.replaceWith(cloud.el); hero.classList.add("flat"); intro.textContent = "Every ball is one of your customers. The higher it sits, the more likely they are to leave."; cloud.show(!hero.hidden); }, shown); if (shown) intro3d.leave(); };
   const overview = h("div", { class: "fit" }, cTrend, cDonut, cWhy, cTop);
   const more = h("div", { class: "cards", hidden: true }, cContract, cInternet, chartCard("Customer map", null, 380, () => ({ type: "scatter", data: { datasets: mapSets() }, options: { onClick: (_e, els) => openDot(els), onHover: pointer, animation: false, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: x => ` ${x.raw.id}: ${x.parsed.y}% chance of leaving, ${money(x.parsed.x, true)} a month` } } }, scales: { x: { title: { display: true, text: "Monthly bill" }, ticks: { callback: v => short(v) } }, y: { min: 0, max: 100, title: { display: true, text: "Chance of leaving" }, ticks: { callback: v => v + "%" } } } } }), { ref: dots, size: "w8", above: mapNote, noTable: true }),
     h("div", { class: "card w4" }, h("div", { class: "card-head" }, h("h2", {}, "Latest offers"), h("a", { href: "/results" }, "See results")), recent),

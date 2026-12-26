@@ -15,14 +15,20 @@ async function buildScene() {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.setClearColor(NET.night);
   const world = new T.Scene(), camera = new T.PerspectiveCamera(32, 1, 1, 120), mat = (color, more) => new T.MeshStandardMaterial({ color, roughness: .62, metalness: .12, ...more });
   world.fog = new T.Fog(NET.night, 30, 58);
-  world.add(new T.HemisphereLight(0xffe3d6, 0x2a1018, 1.15));
+  const air = new T.HemisphereLight(0xffe3d6, 0x2a1018, 1.15); world.add(air);
   const sun = new T.DirectionalLight(0xffdfc4, 3.1); sun.position.set(-11, 17, 8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
   Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 13, bottom: -13, near: 2, far: 46 }); world.add(sun);
-  const warm = new T.PointLight(0xff8a4a, 26, 9, 1.9); warm.position.set(0, 1.1, 0); world.add(warm);
+  const warm = new T.PointLight(0xff8a4a, 26, 9, 1.9); warm.position.set(0, 1.6, 0); world.add(warm);
   const M = { floor: mat(NET.floor, { roughness: .92, metalness: 0 }), plate: mat(NET.plate, { roughness: .7 }), steel: mat(NET.steel, { roughness: .38, metalness: .45 }), white: mat(0xf3ece7, { roughness: .45 }), dark: mat(0x23161b, { roughness: .5, metalness: .4 }),
     glow: new T.MeshBasicMaterial({ color: NET.line }), HIGH: mat(NET.high, { emissive: NET.high, emissiveIntensity: .55, roughness: .45 }), MEDIUM: mat(NET.medium, { emissive: NET.medium, emissiveIntensity: .22, roughness: .5 }), LOW: mat(NET.low, { roughness: .55 }) };
   const put = (geo, m, x, y, z, to = world, cast = true) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; to.add(o); return o; };
   const floor = put(new T.CircleGeometry(60, 48), M.floor, 0, 0, 0, world, false); floor.rotation.x = -Math.PI / 2;
+
+  // The sky and the light on the ground only show in the opening film, when the camera is low.
+  const paint = (w, ht, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = ht; draw(c.getContext("2d")); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
+  const sky = new T.Mesh(new T.SphereGeometry(75, 32, 32), new T.MeshBasicMaterial({ side: T.BackSide, fog: false, toneMapped: false, map: paint(4, 512, g => { const r = g.createLinearGradient(0, 0, 0, 512); r.addColorStop(0, "#14090d"); r.addColorStop(.3, "#1e0f15"); r.addColorStop(.43, "#43202a"); r.addColorStop(.5, "#9a4f48"); r.addColorStop(.52, "#6b343a"); r.addColorStop(1, "#1a0e13"); g.fillStyle = r; g.fillRect(0, 0, 4, 512); }) })); world.add(sky);
+  const pool = new T.Mesh(new T.PlaneGeometry(26, 26), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending, map: paint(256, 256, g => { const r = g.createRadialGradient(128, 128, 0, 128, 128, 128); r.addColorStop(0, "#ff8a48"); r.addColorStop(.3, "#8a3a1e"); r.addColorStop(.65, "#2a100a"); r.addColorStop(1, "#000"); g.fillStyle = r; g.fillRect(0, 0, 256, 256); }) })); pool.rotation.x = -Math.PI / 2; pool.position.y = .02; world.add(pool);
+  const dusk = new T.Color(0x7a3f42), night = new T.Color(NET.night), pale = new T.Color(NET.low), dim = new T.Color(0x6d5c60);
 
   // Windows. The pattern repeats by height, so tall buildings get more floors instead of stretched ones.
   const glass = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 64, 64); g.fillStyle = "#7d6a6c"; g.fillRect(15, 20, 34, 27); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; t.colorSpace = T.SRGBColorSpace; return t; })();
@@ -30,25 +36,28 @@ async function buildScene() {
   // Faint rings and spokes on the ground, like a coverage map.
   for (const r of [4.2, 7.3, 10.6, 14.2]) { const o = new T.Mesh(new T.TorusGeometry(r, .014, 4, 128), new T.MeshBasicMaterial({ color: 0x6d4651 })); o.rotation.x = Math.PI / 2; o.position.y = .012; world.add(o); }
 
+  // At dusk the windows light up.
+  M.LOW.emissive.set(0xffc27a); M.LOW.emissiveMap = paint(64, 64, g => { g.fillStyle = "#000"; g.fillRect(0, 0, 64, 64); g.fillStyle = "#fff"; g.fillRect(15, 20, 34, 27); }); M.LOW.emissiveMap.wrapS = M.LOW.emissiveMap.wrapT = T.RepeatWrapping; M.LOW.emissiveIntensity = 0;
+
   /* The tower: a three-legged lattice mast with panel antennas, dishes and a beacon. */
   const tower = new T.Group(); world.add(tower);
-  put(new T.CylinderGeometry(2.35, 2.5, .34, 48), M.plate, 0, .17, 0, tower); put(new T.CylinderGeometry(1.5, 1.6, .2, 48), M.dark, 0, .44, 0, tower);
-  const ring = put(new T.TorusGeometry(2.42, .035, 8, 90), M.glow, 0, .36, 0, tower, false); ring.rotation.x = Math.PI / 2;
-  const beams = [], leg = (i, t) => { const a = i * Math.PI * 2 / 3 + .5, r = .62 - .47 * t; return new T.Vector3(Math.cos(a) * r, .54 + 5.6 * t, Math.sin(a) * r); };
+  put(new T.CylinderGeometry(2.4, 2.4, .1, 64), M.plate, 0, .75, 0, tower); put(new T.CylinderGeometry(1.5, 1.6, .12, 48), M.dark, 0, .85, 0, tower); put(new T.CylinderGeometry(2.22, 2.22, .7, 64, 1, true), new T.MeshBasicMaterial({ color: 0x9c4a1c }), 0, .35, 0, tower);
+  for (let i = 0; i < 5; i++) { const ring = put(new T.TorusGeometry(2.29, i === 4 ? .035 : .02, 6, 96), M.glow, 0, .1 + i * .15, 0, tower, false); ring.rotation.x = Math.PI / 2; }
+  const beams = [], leg = (i, t) => { const a = i * Math.PI * 2 / 3 + .5, r = .62 - .47 * t; return new T.Vector3(Math.cos(a) * r, .9 + 5.24 * t, Math.sin(a) * r); };
   for (let i = 0; i < 3; i++) for (let s = 0; s < 10; s++) { const a = s / 10, b = (s + 1) / 10; beams.push([leg(i, a), leg(i, b), .045], [leg(i, b), leg(i + 1, b), .022], [leg(i, a), leg(i + 1, b), .018], [leg(i + 1, a), leg(i, b), .018]); }
   const lattice = new T.InstancedMesh(new T.CylinderGeometry(1, 1, 1, 6), M.steel, beams.length), o = new T.Object3D(), up = new T.Vector3(0, 1, 0);
   beams.forEach(([a, b, r], i) => { const d = b.clone().sub(a); o.position.copy(a).add(b).multiplyScalar(.5); o.quaternion.setFromUnitVectors(up, d.clone().normalize()); o.scale.set(r, d.length(), r); o.updateMatrix(); lattice.setMatrixAt(i, o.matrix); }); lattice.castShadow = true; tower.add(lattice);
   const panel = new T.RoundedBoxGeometry(.2, 1, .1, 2, .04), dish = new T.LatheGeometry(Array.from({ length: 8 }, (_, i) => new T.Vector2(i / 7 * .3, (i / 7) ** 2 * .13)), 24), dishMat = mat(0xf3ece7, { roughness: .4, side: T.DoubleSide });
   for (let i = 0; i < 3; i++) { const g = new T.Group(); g.rotation.y = i * Math.PI * 2 / 3; tower.add(g); put(new T.BoxGeometry(1, .05, .05), M.steel, 0, 5.55, .42, g); put(new T.BoxGeometry(1, .05, .05), M.steel, 0, 5.05, .42, g); for (const x of [-.36, 0, .36]) put(panel, M.white, x, 5.3, .52, g); const d = put(dish, dishMat, .16, 3.9 - i * .55, .38, g); d.rotation.x = Math.PI / 2; }
   put(new T.CylinderGeometry(.018, .03, 1.5, 8), M.steel, 0, 6.85, 0, tower); const beacon = put(new T.SphereGeometry(.075, 16, 12), new T.MeshBasicMaterial({ color: NET.high }), 0, 7.62, 0, tower, false);
-  const cabinet = new T.RoundedBoxGeometry(.42, .5, .34, 2, .04); [[1.1, .9], [1.55, .35], [-1.2, .95], [-1.6, -.2], [.9, -1.3]].forEach(([x, z], i) => put(cabinet, i % 2 ? M.dark : M.white, x, .6, z, tower));
+  const cabinet = new T.RoundedBoxGeometry(.42, .5, .34, 2, .04); [[1.1, .9], [1.55, .35], [-1.2, .95], [-1.6, -.2], [.9, -1.3]].forEach(([x, z], i) => put(cabinet, i % 2 ? M.dark : M.white, x, 1.05, z, tower));
   const waves = [0, 1, 2].map(() => { const w = new T.Mesh(new T.TorusGeometry(1, .012, 6, 72), new T.MeshBasicMaterial({ color: 0xffb9a0, transparent: true, depthWrite: false })); w.rotation.x = Math.PI / 2; w.position.y = 5.3; tower.add(w); return w; });
   const soft = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "#fff"); r.addColorStop(.25, "rgba(255,255,255,.55)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
 
   const city = new T.Group(); world.add(city);
   const tile = new T.RoundedBoxGeometry(1, 1, 1, 3, .06), block = new T.RoundedBoxGeometry(1, 1, 1, 2, .07), relay = new T.RoundedBoxGeometry(.34, .22, .34, 2, .05), rod = new T.CylinderGeometry(1, 1, 1, 8), hit = new T.CylinderGeometry(1, 1, 1, 12);
   hit.rotateY(.26);
-  let tall = false, places = [], pulses = [], stacks = [], risen = 1, yaw = 0, swing = 0, tilt = .72, aim = { yaw: 0, tilt: .72 }, W = 0, H = 0;
+  let pace = 1.5, shot = null, tall = false, places = [], pulses = [], stacks = [], risen = 1, yaw = 0, swing = 0, tilt = .72, aim = { yaw: 0, tilt: .72 }, W = 0, H = 0;
   function populate(groups, cuts, again) {
     city.traverse(x => { if (x.isInstancedMesh) x.dispose(); else if (x.isSprite || x.userData.own) x.material.dispose(); }); city.clear(); places = []; pulses = []; stacks = [];
     const level = v => v >= cuts[1] ? "HIGH" : v >= cuts[0] ? "MEDIUM" : "LOW", order = Object.keys(CONTRACT_NAME).flatMap(c => ["Fiber optic", "DSL", "No"].map(i => groups.find(g => g.contract === c && g.internet === i))).filter(Boolean);
@@ -75,18 +84,23 @@ async function buildScene() {
   function grow() { for (const { m, list } of stacks) { list.forEach((b, i) => { const t = Math.max(0, Math.min(1, (risen - b.wait) / .5)), y = Math.max(.02, b.y * (1 - (1 - t) ** 3)); o.position.set(b.x, .2 + y / 2, b.z); o.quaternion.identity(); o.scale.set(b.w, y, b.w); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.instanceMatrix.needsUpdate = true; } renderer.shadowMap.needsUpdate = true; }
   renderer.shadowMap.autoUpdate = false;
   function look(side) {
-    const far = tall ? Math.max(29, 23.5 * H / W) : 25.5 + Math.max(0, 1.6 - (W - side) / H) * 9;
-    camera.position.set(Math.sin(yaw) * Math.cos(tilt) * far, Math.sin(tilt) * far, Math.cos(yaw) * Math.cos(tilt) * far); camera.lookAt(0, tall ? .4 : 1.15, 0); camera.aspect = W / H; camera.setViewOffset(W, H, -side / 2, tall ? 0 : 40, W, H); camera.updateProjectionMatrix();
+    const home = tall ? Math.max(29, 23.5 * H / W) : 25.5 + Math.max(0, 1.6 - (W - side) / H) * 9, s = shot, far = s ? home + (s.far * (tall ? 1.3 : 1) - home) * s.film : home, k = s ? s.film : 0, dark = s ? s.dark : 0;
+    sky.visible = pool.visible = !!s; pool.material.opacity = .2 + .6 * dark; sky.material.color.setScalar(.35 + .65 * dark); world.fog.color.copy(night).lerp(dusk, dark); world.fog.near = (tall ? 40 : 30) * (1 - k) + 14 * k; world.fog.far = (tall ? 75 : 58) * (1 - k) + 60 * k;
+    sun.intensity = 3.1 - 2.1 * dark; air.intensity = 1.15 - .55 * dark; warm.intensity = 26 + 60 * dark; warm.distance = 9 + 8 * dark; M.LOW.emissiveIntensity = dark * 1.1;
+    M.LOW.color.copy(pale).lerp(dim, s ? s.focus : 0); M.HIGH.emissiveIntensity = .55 + (s ? s.focus * (.35 + .3 * Math.sin(s.time * 3.2)) : 0);
+    if (s) { yaw = s.yaw; tilt = s.tilt; }
+    camera.position.set(Math.sin(yaw) * Math.cos(tilt) * far, Math.sin(tilt) * far, Math.cos(yaw) * Math.cos(tilt) * far); camera.lookAt(0, (tall ? .4 : 1.15) * (1 - k) + (s ? s.aim : 0) * k, 0); camera.aspect = W / H; camera.setViewOffset(W, H, -side / 2, (tall ? 0 : 40) * (1 - k) + (s && tall ? H * .17 : 0), W, H); camera.updateProjectionMatrix();
   }
   const at = new T.Vector3(), ray = new T.Raycaster(), mouse = new T.Vector2();
   return { canvas, populate, places: () => places,
-    size(w, ht) { const was = tall; W = w; H = ht; tall = w / ht < 1; world.fog.near = tall ? 40 : 30; world.fog.far = tall ? 75 : 58; renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1)); renderer.setSize(w, ht, false); return was !== tall; },
+    size(w, ht) { const was = tall; W = w; H = ht; tall = w / ht < 1; renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1)); renderer.setSize(w, ht, false); return was !== tall; },
     turn(dx, dy) { aim.yaw = Math.max(-1.1, Math.min(1.1, aim.yaw - dx * .005)); aim.tilt = Math.max(.32, Math.min(1.25, aim.tilt + dy * .004)); }, home() { aim = { yaw: 0, tilt: .72 }; },
     screen(p) { at.set(p.x, p.top + .45, p.z).project(camera); return { x: (at.x + 1) / 2 * W, y: (1 - at.y) / 2 * H }; },
     pick(x, y) { mouse.set(x / W * 2 - 1, 1 - y / H * 2); ray.setFromCamera(mouse, camera); return ray.intersectObjects(places.map(p => p.target))[0]?.object.userData.group || null; },
+    film(s) { shot = s; pace = s ? 4 : 1.5; if (!s) { yaw = swing = 0; tilt = aim.tilt; } },
     mark(g) { for (const p of places) p.edge.scale.set(p.size + (p.g === g ? .3 : .09), p.g === g ? .1 : .07, p.size + (p.g === g ? .3 : .09)); },
     draw(clock, step, side, sway) {
-      if (risen < 1) { risen = Math.min(1, risen + step / 1.5); grow(); }
+      if (risen < 1) { risen = Math.min(1, risen + step / pace); grow(); }
       const ease = Math.min(1, step * 6); yaw += (aim.yaw + Math.sin((swing += sway ? step : 0) * .16) * .2 - yaw) * ease; tilt += (aim.tilt - tilt) * ease;
       for (const p of pulses) { const t = (p.at + clock * p.speed) % 1, r = p.from + (p.to - p.from) * t; p.s.position.set(p.ux * r, .1, p.uz * r); p.s.material.opacity = Math.min(1, t * 6, (1 - t) * 6); }
       waves.forEach((w, i) => { const t = (clock * .28 + i / 3) % 1; w.scale.setScalar(.6 + t * 3.4); w.material.opacity = (1 - t) * .5; }); beacon.scale.setScalar(1 + .55 * Math.max(0, Math.sin(clock * 3)));
@@ -95,9 +109,9 @@ async function buildScene() {
 }
 
 /* Puts the scene behind the opening panel and keeps the labels and the card in place. `onPick` receives the clicked group. */
-function customerNetwork(getData, act) {
+function customerNetwork(getData, act, onReplay) {
   const still = matchMedia("(prefers-reduced-motion:reduce)").matches, labels = h("div", { class: "net-labels" }), card = h("div", { class: "net-card", hidden: true }), view = h("div", { class: "net-view" }), box = h("div", { class: "net" }, view), note = h("p", { class: "net-note" });
-  const pause = h("button", { class: "hero-pause", type: "button", onclick: () => { run = !run; pause.textContent = run ? "Pause" : "Play"; wake(); } }, "Pause"), reset = h("button", { class: "hero-pause", type: "button", onclick: () => { scene3d.home(); wake(1500); } }, "Reset view");
+  const pause = h("button", { class: "hero-pause", type: "button", onclick: () => { run = !run; pause.textContent = run ? "Pause" : "Play"; wake(); } }, "Pause"), reset = h("button", { class: "hero-pause", type: "button", onclick: () => { scene3d.home(); wake(1500); } }, "Reset view"), replay = h("button", { class: "hero-pause", type: "button", onclick: onReplay }, "Watch intro");
   let run = !still, shown = false, seen = true, frame = 0, last = 0, clock = 0, busy = 0, drag = null, open = null, tags = [], timed = 0, slow = 0, W = 0, H = 0, S = null, side = () => W > 1000 ? Math.min(430, W * .37) : 0;
   function place() {
     for (const { el, p } of tags) { const s = S.screen(p); const half = el.offsetWidth / 2 + 6; el.style.transform = `translate(${Math.max(side() + half + 14, Math.min(W - half, s.x))}px,${s.y}px) translate(-50%,-100%)`; el.style.opacity = s.x < side() - 40 || s.x > W + 10 ? 0 : 1; }
@@ -128,10 +142,10 @@ function customerNetwork(getData, act) {
     tags = S.places().map(p => ({ p, el: h("button", { class: "net-tag" + (p.g.at_risk ? "" : " calm"), type: "button", "aria-pressed": "false", onclick: () => choose(open === p.g ? null : p.g) }, h("span", {}, groupName(p.g)), p.g.at_risk ? h("b", { class: tone(p.g) }, `${n0(p.g.at_risk)} at risk`) : "") }));
     labels.replaceChildren(...tags.map(t => t.el)); note.textContent = `1 building = ${plural(N.per_block, "customer")}`; wake(2200);
   }
-  async function start(fallback) {
+  async function start(fallback, quiet) {
     try { scene3d = scene3d || await buildScene(); } catch { fallback(); return; }  // No 3D here, so the caller shows the simpler map.
     if (!box.isConnected) return;
-    S = scene3d; S.home(); view.prepend(S.canvas); box.classList.add("ready");
+    S = scene3d; S.home(); S.film(null); view.prepend(S.canvas); box.classList.add("ready");
     new ResizeObserver(() => { W = view.clientWidth; H = view.clientHeight; if (W && H) { if (S.size(W, H) && tags.length) fill(false); wake(300); } }).observe(view);
     W = view.clientWidth || 1; H = view.clientHeight || 1; S.size(W, H);
     new IntersectionObserver(e => { seen = e[0].isIntersecting; wake(300); }).observe(box);
@@ -139,10 +153,10 @@ function customerNetwork(getData, act) {
     c.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, moved: false }; c.setPointerCapture(e.pointerId); };
     c.onpointermove = e => { if (!drag) { c.style.cursor = S.pick(...spot(e)) ? "pointer" : "grab"; return; } const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (drag.moved || Math.hypot(dx, dy) > 5) { drag.moved = true; S.turn(dx, e.pointerType === "touch" ? 0 : dy); drag.x = e.clientX; drag.y = e.clientY; wake(); } };
     c.onpointerup = e => { const was = drag; drag = null; if (!was?.moved) choose(S.pick(...spot(e))); wake(); }; c.onpointercancel = () => { drag = null; };
-    fill(true);
+    fill(!quiet);
   }
   document.addEventListener("visibilitychange", () => wake(300));
   if (still) pause.hidden = true;
-  view.append(labels, card); box.append(h("div", { class: "net-foot" }, h("div", { class: "net-key" }, ["HIGH", "MEDIUM", "LOW"].map(k => h("span", {}, h("i", { class: k }), LEVEL[k]))), note, h("div", { class: "row", style: "gap:8px" }, reset, pause)));
+  view.append(labels, card); box.append(h("div", { class: "net-foot" }, h("div", { class: "net-key" }, ["HIGH", "MEDIUM", "LOW"].map(k => h("span", {}, h("i", { class: k }), LEVEL[k]))), note, h("div", { class: "row", style: "gap:8px" }, reset, replay, pause)));
   return { el: box, start, update(chosen) { fill(false); if (S && chosen.contract && chosen.internet) { const p = S.places().find(q => q.g.contract === chosen.contract && q.g.internet === chosen.internet); if (p) { S.mark(p.g); tags.forEach(t => t.el.setAttribute("aria-pressed", String(t.p === p))); } } }, show(on) { shown = on; if (on) wake(); } };
 }

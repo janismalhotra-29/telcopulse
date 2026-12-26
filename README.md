@@ -12,7 +12,7 @@
 
 No login needed. The first load can take about a minute, because the free server sleeps when nobody is using it.
 
-![Tour of TelcoPulse: dashboard, company trends, call queue, prediction, campaign planner and model performance](docs/images/tour.gif)
+![Tour of TelcoPulse: opening film, dashboard, company trends, call queue, prediction, campaign planner and model performance](docs/images/tour.gif)
 
 Most churn projects stop at a prediction. TelcoPulse goes on to the decision: which customers to call within a budget, what to offer each one, what to say, and whether it worked.
 
@@ -41,7 +41,7 @@ Measured once on 1,409 customers from a public IBM sample dataset that the model
 
 ![3D map of customers. New customers with big bills form a red peak](docs/images/3d-view.png)
 
-*Every ball is a customer. The map turns by itself, and clicking a ball opens that customer. It is drawn on a plain canvas, without a 3D library. The tower scene on the opening screen is modelled in code with Three.js: each building stands for a fixed number of customers, and its height and colour come from the model.*
+*Every ball is a customer. The map turns by itself, and clicking a ball opens that customer. It is drawn on a plain canvas, without a 3D library. The opening film and the tower scene are modelled in code with Three.js: each building stands for a fixed number of customers, and its height and colour come from the model.*
 
 | Call queue | Model performance |
 | :---: | :---: |

@@ -24,7 +24,7 @@ function customerSpace(getRows, onOpen) {
     hover = null; tip.hidden = true; if (!still) rise = 0;
     const middle = [...bills].sort((a, b) => a - b)[Math.floor(bills.length / 2)], mean = a => a.reduce((s, d) => s + d.risk, 0) / a.length;
     const peak = dots.filter(d => d.months < 12 && d.bill >= middle), rest = dots.filter(d => !(d.months < 12 && d.bill >= middle));
-    says.textContent = !dots.length ? "No customers match these filters." : peak.length >= 10 && rest.length >= 10 && mean(peak) > mean(rest) ? `The peak is new customers with bigger bills. Their average chance of leaving is ${Math.round(mean(peak))}%, against ${Math.round(mean(rest))}% for everyone else.` : `Each ball is a customer. The higher it is, the more likely they are to leave.`;
+    says.textContent = !dots.length ? "No customers match these filters." : peak.length >= 10 && rest.length >= 10 && mean(peak) > mean(rest) ? `The peak is new customers with bigger bills. Their average chance of leaving is ${Math.round(mean(peak))}%, against ${Math.round(mean(rest))}% for everyone else.` : `Each ball is a customer. The higher it is, the more likely they are to leave.${dots.length < 50 ? " Upload a longer list to see the pattern." : ""}`;
     canvas.setAttribute("aria-label", `3D map of ${plural(dots.length, "customer")}. ${says.textContent} Use the left and right arrow keys to turn it.`);
     wake();
   }
@@ -49,7 +49,7 @@ function customerSpace(getRows, onOpen) {
     text(money(range.low), project(xs * 1.17, 0, -.9)); text("Monthly bill", project(xs * 1.34, 0, 0), 0, 4, true); text(money(range.high), project(xs * 1.17, 0, .9));
     for (const d of dots) d.p = project(d.x, d.y * rise, d.z);
     dots.sort((a, b) => b.p.far - a.p.far);
-    const base = Math.max(4.2, Math.min(7, W / 150));
+    const base = Math.max(4.2, Math.min(7, W / 150)) * Math.max(1, Math.min(2.4, Math.sqrt(250 / Math.max(1, dots.length))));  // Fewer customers, bigger balls.
     for (const d of dots) { const r = d.r = base * d.p.k * (d === hover ? 1.7 : 1); ctx.globalAlpha = hover && d !== hover ? .55 : 1; ctx.drawImage(balls[d.level], d.p.x - r, d.p.y - r, r * 2, r * 2); }
     ctx.globalAlpha = 1;
     if (hover) { const f = project(hover.x, 0, hover.z); line(hover.p, f, C.ink, 1.5); ctx.drawImage(balls[hover.level], hover.p.x - hover.r, hover.p.y - hover.r, hover.r * 2, hover.r * 2); tip.style.transform = `translate(${Math.max(4, Math.min(W - tip.offsetWidth - 4, hover.p.x + 14))}px,${Math.max(4, hover.p.y - tip.offsetHeight - 12)}px)`; }
@@ -90,6 +90,6 @@ function customerSpace(getRows, onOpen) {
   new ResizeObserver(() => { W = plot.clientWidth; H = plot.clientHeight; if (!W) return; const ratio = Math.min(2, devicePixelRatio || 1); canvas.width = W * ratio; canvas.height = H * ratio; if (shown) { for (const d of dots) d.p = project(d.x, d.y * rise, d.z); paint(); wake(); } }).observe(plot);
   setSpin(spin); update();
   const key = h("div", { class: "row space-key" }, Object.keys(LEVEL).map(k => h("span", {}, h("i", { style: `background:${RISK[k]}` }), LEVEL[k])));
-  const el = h("div", { class: "card", style: "margin-top:26px", hidden: true }, h("div", { class: "card-head" }, h("h2", {}, "Your customers in 3D"), spinButton), says, plot, h("div", { class: "row between" }, key, h("p", { class: "muted small" }, "Drag to turn it. Click a ball to open that customer.")));
-  return { el, update, show(on) { shown = on; el.hidden = !on; if (on) { if (!still) rise = 0; wake(); } } };
+  const el = h("div", { class: "card space-card", hidden: true }, h("div", { class: "card-head" }, h("h2", {}, "Your customers in 3D"), spinButton), says, plot, h("div", { class: "row between" }, key, h("p", { class: "muted small" }, "Drag to turn it. Click a ball to open that customer.")));
+  return { el, update, show(on) { shown = on; el.hidden = !on; if (on) { if (!still) rise = 0; wake(); el.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" }); } } };
 }

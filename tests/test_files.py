@@ -40,3 +40,20 @@ def test_training_file_is_accepted_by_the_checks():
     import pandas as pd
     df = pd.read_csv(os.path.join(FOLDER, "7_training_file.csv"))
     assert len(df) == 1500 and (df["Churn"] == "Yes").sum() >= 100
+
+
+def test_six_months_make_a_trend(admin):
+    months = ["1_january_customers.csv", "2_february_customers.csv", *(f"more_months/{n}_{m}_customers.csv" for n, m in ((3, "march"), (4, "april"), (5, "may"), (6, "june")))]
+    for name in months:
+        last = upload(admin, name).json()
+    assert last["customers"] == 741 and sum(last["levels"][k]["customers"] for k in ("HIGH", "MEDIUM")) == 226
+    lists = admin.get("/api/trends").json()["lists"]
+    assert [x["customers"] for x in lists] == [600, 620, 652, 685, 709, 741]
+
+
+def test_test_files_hold_no_repeated_customers():
+    import pandas as pd
+    for folder, _, names in os.walk(FOLDER):
+        for n in names:
+            if n.endswith("customers.csv"):
+                assert pd.read_csv(os.path.join(folder, n))["customerID"].is_unique, n

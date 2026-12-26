@@ -94,7 +94,7 @@ def page():
     return FileResponse(os.path.join(config.BASE_DIR, "src", "templates", "index.html"), headers={"Cache-Control": "no-cache"})
 
 
-for _path in ("/", "/customers", "/calls", "/planner", "/check", "/analytics", "/results", "/report", "/model", "/monitoring", "/admin"):
+for _path in ("/", "/customers", "/calls", "/planner", "/check", "/analytics", "/trends", "/results", "/report", "/model", "/monitoring", "/admin"):
     app.add_api_route(_path, page, include_in_schema=False)
 
 
@@ -211,6 +211,9 @@ def upload(file: UploadFile = File(...), mapping: str = Form(""), user=Depends(a
     drift = detect_drift(scale_free(clean, get_settings()["units_per_usd"]), service.model()["baseline"])
     store.save_batch(os.path.basename(file.filename or "customers"), user["username"], len(df), notes, drift, records)
     insights.forget()
+    with db() as con:
+        bid = store.latest_batch(con)["id"]
+        con.execute("INSERT OR REPLACE INTO service_stats(batch_id,data) VALUES(?,?)", (bid, json.dumps(insights.snapshot(bid))))
     return overview(user)
 
 
@@ -383,6 +386,13 @@ def list_changes(_user=Depends(auth.staff)):
     with db() as con:
         b = store.latest_batch(con)
         return insights.changes(con, b) if b else {"available": False, "why": "no_list"}
+
+
+@app.get("/api/trends", include_in_schema=False)
+def company_trends(_user=Depends(auth.staff)):
+    with db() as con:
+        b = store.latest_batch(con)
+        return insights.trends(con, b) if b else {"has_data": False}
 
 
 @app.get("/api/customer/history", include_in_schema=False)

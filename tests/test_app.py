@@ -498,3 +498,34 @@ def test_only_admins_reach_the_data(visitor, demo_site):
 def test_data_page_needs_sign_in(visitor):
     assert visitor.get("/api/admin/backup").status_code == 401 and visitor.get("/api/admin/data").status_code == 401
     assert visitor.delete("/api/customer?id=1").status_code == 401
+
+
+# ---------- Company trends ----------
+def test_trends_add_up(loaded):
+    d = loaded.get("/api/trends").json()
+    assert d["customers"] == 1409 == sum(r[3] for r in d["flow"]) == sum(d["joined"]["customers"])
+    assert abs(sum(r[4] for r in d["flow"]) - d["income"] * 12) < 1 and d["lists"] == []
+    fibre = d["services"][0]
+    assert fibre["customers"] == sum(r[3] for r in d["flow"] if r[1] == "Fiber optic") and fibre["risk"] > fibre["others_risk"]
+    for group in zip(*d["joined"]["contract"].values()):
+        assert abs(sum(group) - 100) < 0.3
+
+
+def test_trends_follow_each_list(loaded):
+    row = "{},70,20,Two year,No,No\n"
+    head = "customerID,tenure,MonthlyCharges,Contract,InternetService,TechSupport\n"
+    send(loaded, head + "A,1,99,Month-to-month,Fiber optic,No\n" + row.format("B"), "January.csv")
+    send(loaded, head + "A,2,99,One year,Fiber optic,Yes\n" + row.format("B") + row.format("C"), "February.csv")
+    d = loaded.get("/api/trends").json()
+    assert [(x["filename"], x["customers"], x["uses"]["1 or 2 year contract"]) for x in d["lists"]] == [("January.csv", 2, 0.5), ("February.csv", 3, 1.0)]
+    assert d["services"][0]["risk"] is None  # One customer is too few for an average.
+    assert d["joined"]["extras"]["Tech support"] == [None] * 7
+
+
+def test_trends_after_an_upgrade_and_when_empty(admin, visitor):
+    from src import store
+    assert admin.get("/api/trends").json() == {"has_data": False}
+    send(admin, "customerID,tenure,MonthlyCharges,Contract,InternetService\nA,1,99,monthly,fiber\n", "Old.csv")
+    with store.db() as con:
+        con.execute("DELETE FROM service_stats")
+    assert [x["filename"] for x in admin.get("/api/trends").json()["lists"]] == ["Old.csv"]

@@ -24,6 +24,8 @@ def _table(batch_id):
                                    (batch_id,)).fetchall()
             df = pd.DataFrame([dict(r) for r in rows])
             details = df.pop("details").map(json.loads)
+            for col in ("TechSupport", "OnlineSecurity", "PaymentMethod"):
+                df[col] = details.map(lambda d, c=col: d[c])
             df["contract"], df["internet"] = details.map(lambda d: d["Contract"]), details.map(lambda d: d["InternetService"])
             df["reasons"] = df["reasons"].map(lambda r: [x["feature"] for x in json.loads(r)["up"]])
             best = df.pop("offers").map(lambda o: json.loads(o)[0])
@@ -125,6 +127,56 @@ def plan(batch_id, busy, calls, budget, acceptance, call_cost):
             "offer_spend": round(float(cost[picked].sum()), 2), "call_spend": round(len(picked) * call_cost, 2),
             "expected_yes": round(len(picked) * acceptance), "offers": [{"name": k, "customers": int(v)} for k, v in offers.items()],
             "curves": planner.curves(value, df["yearly"]), "ids": chosen["customer_id"].tolist()}
+
+
+JOINED = {"60+": "5+ years ago", "48-59": "4-5 years ago", "36-47": "3-4 years ago", "24-35": "2-3 years ago", "12-23": "1-2 years ago",
+          "6-11": "6-11 months ago", "0-5": "Last 6 months"}  # Oldest customers first, so the graph reads from past to present.
+SMALL_GROUP = 10
+
+
+def _uses(df):
+    """Which customers use each service."""
+    return {"Fibre internet": df["internet"].eq("Fiber optic"), "DSL internet": df["internet"].eq("DSL"), "Tech support": df["TechSupport"].eq("Yes"),
+            "Online security": df["OnlineSecurity"].eq("Yes"), "1 or 2 year contract": df["contract"].ne("Month-to-month"),
+            "Automatic payment": df["PaymentMethod"].str.contains("automatic", regex=False)}
+
+
+def snapshot(batch_id):
+    """A few totals about one list. They are kept, so later lists can show a trend after the customers themselves are removed."""
+    df = _table(batch_id)
+    return {"customers": len(df), "income": round(float(df["monthly"].sum()), 2), "at_risk": round(float(df["level"].ne("LOW").mean()), 4),
+            "uses": {k: round(float(v.mean()), 4) for k, v in _uses(df).items()}}
+
+
+def trends(con, batch):
+    """What customers use, who uses it, and how that differs between older and newer customers and from list to list."""
+    df = _table(batch["id"])
+    income, loss = float(df["monthly"].sum()), float(df["expected_loss"].sum())
+    services = []
+    for name, use in _uses(df).items():
+        a, b = df[use], df[~use]
+        services.append({"name": name, "customers": len(a), "share": round(len(a) / len(df), 4), "income": round(float(a["monthly"].sum()), 2),
+                         "income_share": round(float(a["monthly"].sum()) / income, 4), "loss_share": round(float(a["expected_loss"].sum()) / loss, 4) if loss else None,
+                         "risk": round(float(a["prob"].mean()), 4) if len(a) >= SMALL_GROUP else None,
+                         "others_risk": round(float(b["prob"].mean()), 4) if len(b) >= SMALL_GROUP else None})
+    groups = {g: df[df["tenure_group"] == g] for g in JOINED}
+
+    def shares(test):
+        return [round(float(test(g).mean()) * 100, 1) if len(g) >= SMALL_GROUP else None for g in groups.values()]
+    joined = {"labels": list(JOINED.values()), "customers": [len(g) for g in groups.values()],
+              "extras": {n: shares(lambda g, n=n: _uses(g)[n]) for n in ("Tech support", "Online security", "Automatic payment")},
+              "contract": {n: shares(lambda g, n=n: g["contract"].eq(n)) for n in config.CONTRACTS},
+              "internet": {n: shares(lambda g, n=n: g["internet"].eq(n)) for n in config.INTERNET}}
+    flow = df.groupby(["contract", "internet", "level"]).agg(n=("prob", "size"), y=("yearly", "sum")).reset_index()
+    now = snapshot(batch["id"])
+    rows = con.execute("SELECT b.id, b.filename, b.created_at, s.data FROM service_stats s JOIN batches b ON b.id=s.batch_id WHERE b.filename<>? "
+                       "ORDER BY b.id DESC LIMIT 24", (config.SAMPLE_NAME,)).fetchall()[::-1]
+    lists = [{"filename": r["filename"], "created_at": r["created_at"], **json.loads(r["data"])} for r in rows]
+    if batch["filename"] != config.SAMPLE_NAME and not any(r["id"] == batch["id"] for r in rows):
+        lists.append({"filename": batch["filename"], "created_at": batch["created_at"], **now})  # Uploaded before this page existed.
+    return {"has_data": True, "is_sample": batch["filename"] == config.SAMPLE_NAME, "filename": batch["filename"], **now,
+            "average_bill": round(income / len(df), 2), "services": services, "joined": joined, "lists": lists,
+            "flow": [[r.contract, r.internet, r.level, int(r.n), round(float(r.y), 2)] for r in flow.itertuples()]}
 
 
 @lru_cache(maxsize=1)

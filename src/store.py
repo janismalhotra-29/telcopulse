@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS scores(batch_id INTEGER NOT NULL REFERENCES batches(i
 CREATE TABLE IF NOT EXISTS experiments(id INTEGER PRIMARY KEY, batch_id INTEGER NOT NULL, created_at TEXT NOT NULL, created_by TEXT, settled_at TEXT, settled_file TEXT);
 CREATE TABLE IF NOT EXISTS experiment_members(experiment_id INTEGER NOT NULL REFERENCES experiments(id) ON DELETE CASCADE, customer_id TEXT NOT NULL,
   held INTEGER NOT NULL, stayed INTEGER, PRIMARY KEY(experiment_id, customer_id));
+CREATE TABLE IF NOT EXISTS service_stats(batch_id INTEGER PRIMARY KEY REFERENCES batches(id) ON DELETE CASCADE, data TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS members_customer ON experiment_members(customer_id);
 """
 # Columns added after the first version. They are added to databases that already exist.

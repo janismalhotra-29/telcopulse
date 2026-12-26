@@ -31,6 +31,7 @@ uvicorn src.app:app --port 8000
 | Dashboard | Key numbers, main graphs and who to call first. Click a graph or use Filters and everything updates. The More detail tab has risk by contract and internet type, the customer map, past lists and latest offers |
 | Customers at risk | A ranked list with the reasons, a suggested offer and an approve button. "Newly at risk" shows people who were low risk in your last list |
 | Call queue | One customer at a time: the offer, what to say, and how the call went. Notes, call-back days and Undo are included |
+| Company trends | A moving flow from contract to internet service to risk, the results of each service, what older and newer customers use, and month-by-month changes |
 | Campaign planner | Set the calls, budget and call cost. It picks the customers and offers worth the most, and approves them in one step |
 | Churn prediction | Sliders, a risk gauge, the reasons as a graph, and a before-and-after offer simulator |
 | Analytics and savings | Savings simulator, how long customers stay, and what extra services change |
@@ -95,6 +96,8 @@ The first three are nearly tied. LightGBM is ahead by a very small margin.
 - Reasons come from SHAP values, turned into plain sentences.
 - Each offer is priced by asking the model for the risk after the change. This is a pattern in past customers, not proof that the offer causes them to stay.
 
+**Company trends.** The dataset has no dates, so "by when they joined" compares today's older and newer customers and leaves out people who already left. It is not a history of the company. "Month by month" is a real history: totals are saved each time you upload your own list, in upload order.
+
 **Control group.** Tick "Check if the offers really work" in the campaign planner. One in five of the chosen customers is left out at random and can't be approved while the test runs. The first later list that holds at least half of these customers settles it: anyone in the list stayed, anyone missing left. Customers keep the group they were given, even if nobody reached them. The Results page shows the difference with a 95% range (Newcombe's method for two proportions). It needs customer IDs and a plan of at least 10. Small campaigns usually say "Not sure yet", so run several.
 
 **Campaign planner.** Each offer has an expected value: the income kept because the risk falls, minus the cost of the offer, times the share of customers who say yes, minus the cost of the call. Choosing the best customers under a call limit and a budget is a knapsack problem. The planner puts a price on the budget and searches for the price at which the best customers just fit (Lagrangian relaxation), then fills any budget left. Tests compare it with trying every possible choice on small cases.
@@ -111,6 +114,7 @@ One SQLite file, `data/telcopulse.db`. It is created on the first start, and dat
 erDiagram
   batches ||--o{ customers : "current list"
   batches ||--|| batch_stats : "totals, kept"
+  batches ||--o| service_stats : "service totals, kept"
   batches ||--o{ scores : "risk in the last two lists"
   offers ||--o{ offer_events : "calls and notes"
   experiments ||--o{ experiment_members : "called or left out"
@@ -133,7 +137,7 @@ python -m src.train                       # train again and rebuild the sample f
 python -m src.benchmark                   # compare the algorithms only
 python -m src.drift --data list.csv       # compare a file with the training customers
 python -m src.retrain --data labelled.csv # train on new data, keep it only if better
-pytest tests/                             # 148 tests, using a temporary database
+pytest tests/                             # 153 tests, using a temporary database
 mlflow ui --backend-store-uri sqlite:///mlflow.db
 ```
 
@@ -189,6 +193,7 @@ docker run -p 8000:8000 -v telcopulse-data:/app/store -e TELCOPULSE_LOGIN=on -e 
 | `src/pipeline.py`, `train.py`, `benchmark.py`, `retrain.py` | Building the model |
 | `src/planner.py` | Chooses who to call within the limits |
 | `src/calls.py` | Call queue, history and offer results |
+| `src/static/trends.js` | Company trends page and the moving flow |
 | `src/static/space.js` | The 3D customer map: projection, drawing, dragging and picking |
 | `src/experiment.py` | Control group: random split, outcome and confidence range |
 | `src/insights.py` | Numbers behind the dashboard graphs |

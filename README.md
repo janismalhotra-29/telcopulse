@@ -22,6 +22,7 @@ Measured once on 1,409 customers from a public IBM sample dataset that the model
 
 ## What it does
 
+- **Shows company trends**: which services customers use, how each one is doing, and how that changes with every list.
 - **Predicts** the chance of leaving for a whole customer list, or one customer at a time through an API.
 - **Explains** every prediction in plain sentences, using SHAP values.
 - **Recommends** an offer by asking the model how each change of plan would move the risk.
@@ -29,6 +30,10 @@ Measured once on 1,409 customers from a public IBM sample dataset that the model
 - **Runs the calls** from a queue with a script, notes, call-back days and undo, then reports which offers worked.
 - **Tests whether the offers work.** It can leave out one in five customers at random as a control group, then compares who stayed in each group, with a 95% confidence range.
 - **Watches itself.** It checks new data for drift, compares a retrained model with the current one, and only replaces it if the new one is better.
+
+![Company trends. Streams of customers flow from contract to internet service to risk](docs/images/trends.png)
+
+*Company trends. Each moving stream is one mix of contract and internet service, coloured by risk.*
 
 ![3D map of customers. New customers with big bills form a red peak](docs/images/3d-view.png)
 
@@ -60,7 +65,7 @@ flowchart LR
 | Model | LightGBM, scikit-learn, XGBoost, SHAP, MLflow |
 | Backend | Python, FastAPI, SQLite, pandas |
 | Interface | HTML, CSS, JavaScript, Chart.js |
-| Quality and delivery | pytest (148 tests), GitHub Actions, Docker |
+| Quality and delivery | pytest (153 tests), GitHub Actions, Docker |
 
 ## Engineering decisions
 

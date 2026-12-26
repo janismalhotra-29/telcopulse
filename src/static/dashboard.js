@@ -23,7 +23,7 @@ const short = v => (v < 0 ? "-" : "") + me.currency + Intl.NumberFormat(undefine
 const ICONS = {
   "/planner": "M12 2v4M12 18v4M2 12h4M18 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", theme: "M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z",
   "/": "M3 3h8v10H3zM13 3h8v6h-8zM13 11h8v10h-8zM3 15h8v6H3z", "/customers": "M5 3h4l2 5-3 2a11 11 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z",
-  "/calls": "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01", find: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4",
+  "/trends": "M3 6c6 0 8 12 18 12M3 18c6 0 8-12 18-12M3 12h18", "/calls": "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01", find: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4",
   "/check": "M4 18a8 8 0 1 1 16 0M12 18l4-6", "/analytics": "M3 21h18M5 17l5-6 4 3 6-8", "/results": "M4 12l5 5L20 6",
   "/model": "M4 21V10M10 21V4M16 21v-8M21 21H2", "/monitoring": "M2 12h4l3-8 5 16 3-8h5", "/admin": "M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6" };
 function icon(p) {

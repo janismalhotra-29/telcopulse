@@ -64,7 +64,7 @@ const select = (name, options, value, onchange) => {
 
 /* ---------- Navigation ---------- */
 const PAGES = {
-  "/": ["Dashboard", dashboardPage], "/customers": ["Customers at risk", customersPage], "/calls": ["Call queue", callsPage], "/planner": ["Campaign planner", plannerPage], "/check": ["Churn prediction", predictionPage],
+  "/": ["Dashboard", dashboardPage], "/trends": ["Company trends", trendsPage], "/customers": ["Customers at risk", customersPage], "/calls": ["Call queue", callsPage], "/planner": ["Campaign planner", plannerPage], "/check": ["Churn prediction", predictionPage],
   "/analytics": ["Analytics and savings", analyticsPage], "/results": ["Results", resultsPage], "/report": ["Report", reportPage],
   "/model": ["Model performance", modelPage], "/monitoring": ["Monitoring", monitoringPage], "/admin": ["Settings", adminPage] };
 function go(url) { history.pushState({}, "", url); render(); }
@@ -82,7 +82,7 @@ function drawBar(waiting) {
   document.body.classList.remove("menu");
   bar.hidden = topBar.hidden = false;
   bar.replaceChildren(h("a", { class: "logo", href: "/" }, bars(), h("span", {}, "TelcoPulse", h("small", {}, "Customer retention"))),
-    h("nav", { "aria-label": "Main" }, ["/", "/customers", "/calls", "/planner", "/check", "/analytics", "/results"].map(link)),
+    h("nav", { "aria-label": "Main" }, ["/", "/trends", "/customers", "/calls", "/planner", "/check", "/analytics", "/results"].map(link)),
     me.role === "admin" && h("nav", { "aria-label": "System" }, h("p", {}, "System"), ["/model", "/monitoring", "/admin"].map(link)),
     champion && h("a", { class: "champion", href: "/model" }, h("strong", {}, "Model in use"), h("span", {}, champion.algorithm), h("span", {}, `ROC-AUC ${pct1(champion.metrics.roc_auc)}`)));
   topBar.replaceChildren(h("button", { class: "burger", "aria-label": "Open the menu", onclick: () => document.body.classList.toggle("menu") }, h("i"), h("i"), h("i")),

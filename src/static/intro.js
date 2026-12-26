@@ -1,6 +1,6 @@
 "use strict";
 // The opening film. It plays each time TelcoPulse is opened. The camera follows the scroll position: the page scrolls slowly by itself
-// until you scroll, and then it is yours. The end of the scroll opens the dashboard. "Watch the intro" plays it again.
+// until you scroll, and then it is yours. The end of the scroll opens the dashboard. "Start page" in the menu, or the logo, brings it back.
 let introAgain = false, introSeen = false;
 function introWanted() {
   if (introAgain) { introAgain = false; return true; }

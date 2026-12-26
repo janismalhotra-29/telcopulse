@@ -21,6 +21,7 @@ const short = v => (v < 0 ? "-" : "") + me.currency + Intl.NumberFormat(undefine
 
 /* ---------- Icons ---------- */
 const ICONS = {
+  start: "M3 11l9-8 9 8M5 9.5V20h5v-6h4v6h5V9.5",
   "/planner": "M12 2v4M12 18v4M2 12h4M18 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", theme: "M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z",
   "/": "M3 3h8v10H3zM13 3h8v6h-8zM13 11h8v10h-8zM3 15h8v6H3z", "/customers": "M5 3h4l2 5-3 2a11 11 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z",
   "/trends": "M3 6c6 0 8 12 18 12M3 18c6 0 8-12 18-12M3 12h18", "/calls": "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01", find: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4",

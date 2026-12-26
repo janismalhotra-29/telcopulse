@@ -114,7 +114,7 @@ async function buildScene() {
 /* The scene in its own panel, with the customer groups listed beside it. It is only redrawn when something changes. */
 function customerNetwork(getData, act, onReplay) {
   const view = h("div", { class: "net-view" }), tag = h("div", { class: "net-tag", hidden: true }), list = h("ul", { class: "net-list" }), note = h("p", { class: "net-note" });
-  const reset = h("button", { class: "link", type: "button", hidden: true, onclick: () => { S.home(); reset.hidden = true; wake(); } }, "Reset view"), replay = h("button", { class: "link", type: "button", onclick: onReplay }, "Watch the intro"), pause = h("button", { class: "link", type: "button", onclick: () => { alive = !alive; pause.textContent = alive ? "Pause" : "Play"; wake(60); } }, "Pause");
+  const reset = h("button", { class: "link", type: "button", hidden: true, onclick: () => { S.home(); reset.hidden = true; wake(); } }, "Reset view"), replay = h("button", { class: "link", type: "button", onclick: onReplay }, "Go to the start page"), pause = h("button", { class: "link", type: "button", onclick: () => { alive = !alive; pause.textContent = alive ? "Pause" : "Play"; wake(60); } }, "Pause");
   const box = h("div", { class: "net" }, view, h("div", { class: "net-side" }, h("h2", {}, "Customer groups"), list, h("div", { class: "net-foot" }, note, h("div", { class: "row" }, replay, !calmMotion && pause, reset))));
   let S = null, shown = false, seen = true, frame = 0, last = 0, until = 0, drag = null, over = null, picked = null, W = 0, H = 0, alive = !calmMotion, clock = 0, slow = 0, moved = 0;
   // Never draw while the page is being scrolled, so scrolling stays smooth.

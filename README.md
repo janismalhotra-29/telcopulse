@@ -30,6 +30,10 @@ Measured once on 1,409 customers from a public IBM sample dataset that the model
 - **Tests whether the offers work.** It can leave out one in five customers at random as a control group, then compares who stayed in each group, with a 95% confidence range.
 - **Watches itself.** It checks new data for drift, compares a retrained model with the current one, and only replaces it if the new one is better.
 
+![3D map of customers. New customers with big bills form a red peak](docs/images/3d-view.png)
+
+*Every ball is a customer. The map turns by itself, and clicking a ball opens that customer. It is drawn on a plain canvas, without a 3D library.*
+
 | Call queue | Model performance |
 | :---: | :---: |
 | ![Call queue with reasons, offer and call result](docs/images/call-queue.png) | ![Model performance page](docs/images/model.png) |

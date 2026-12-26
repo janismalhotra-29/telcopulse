@@ -123,7 +123,7 @@ async function dashboardPage() {
     if (why.chart) { why.chart.data.labels = d.reasons.map(r => r.name); setData(why, [d.reasons.map(r => r.customers)]); }
     setData(spread, [d.spread]);
     if (dots.chart) { dots.chart.data.datasets = mapSets(); dots.chart.update(); }
-    mapNote.textContent = mapText();
+    mapNote.textContent = mapText(); space.update();
   }
   function draw() {
     const filtered = Object.values(chosen).some(Boolean), r = d.results.counts;
@@ -149,7 +149,9 @@ async function dashboardPage() {
   const mapNote = h("p", { class: "muted small", style: "margin:-6px 0 12px" }, mapText());
   async function openDot(els) {
     if (!els.length) return;
-    const e = els[0], id = dots.chart.data.datasets[e.datasetIndex].data[e.index].id;
+    openId(dots.chart.data.datasets[els[0].datasetIndex].data[els[0].index].id);
+  }
+  async function openId(id) {
     try { openCustomer(await api("/api/customer?" + new URLSearchParams({ id })), load); } catch (err) { toast(err.message); }
   }
   const H = d.history, historyCard = H.length > 1
@@ -177,15 +179,16 @@ async function dashboardPage() {
   const cTop = h("div", { class: "card a-top" }, h("div", { class: "card-head" }, h("h2", {}, "Call these customers first"), h("div", { class: "row" }, h("a", { href: "/customers" }, "See everyone"), h("span", { id: "callnow" }, callsLink()))),
     h("div", { class: "tablewrap" }, h("table", { "aria-label": "Customers to call first, with their risk and offer" }, top)));
   // The first tab holds only what a manager needs at a glance. Everything else is on the second.
+  const space = customerSpace(() => d.map, openId);
   const overview = h("div", { class: "fit" }, cTrend, cDonut, cWhy, cTop);
   const more = h("div", { class: "cards", hidden: true }, cContract, cInternet, chartCard("Customer map", null, 380, () => ({ type: "scatter", data: { datasets: mapSets() }, options: { onClick: (_e, els) => openDot(els), onHover: pointer, animation: false, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: x => ` ${x.raw.id}: ${x.parsed.y}% chance of leaving, ${money(x.parsed.x, true)} a month` } } }, scales: { x: { title: { display: true, text: "Monthly bill" }, ticks: { callback: v => short(v) } }, y: { min: 0, max: 100, title: { display: true, text: "Chance of leaving" }, ticks: { callback: v => v + "%" } } } } }), { ref: dots, size: "w8", above: mapNote, noTable: true }),
     h("div", { class: "card w4" }, h("div", { class: "card-head" }, h("h2", {}, "Latest offers"), h("a", { href: "/results" }, "See results")), recent),
     changesCard(diff), historyCard, chartCard("Spread of risk", "How many customers sit at each chance of leaving.", 290, () => ({ type: "bar", data: { labels: d.spread.map((_, i) => `${i * 10}-${i * 10 + 10}%`), datasets: [{ label: "Customers", data: d.spread, backgroundColor: C.main, borderRadius: 4, barPercentage: .92, categoryPercentage: .95 }] }, options: { ...bySide, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } }, y: axisY(n0) } } }), { ref: spread, size: "w12" }));
-  const tab = segments([["overview", "Overview"], ["more", "More detail"]], "overview", k => { overview.hidden = k !== "overview"; more.hidden = !overview.hidden; });
+  const tab = segments([["overview", "Overview"], ["more", "More detail"], ["space", "3D view"]], "overview", k => { overview.hidden = k !== "overview"; more.hidden = k !== "more"; space.show(k === "space"); });
   const filters = h("div", { class: "filters", id: "filters", hidden: !Object.values(chosen).some(Boolean) }, field("Risk", selects.level), field("Contract", selects.contract), field("Internet", selects.internet), field("Time as a customer", selects.tenure_group), clear);
   const filterButton = h("button", { class: "btn slim", "aria-controls": "filters", "aria-expanded": String(!filters.hidden), onclick: () => { filters.hidden = !filters.hidden; filterButton.setAttribute("aria-expanded", String(!filters.hidden)); } }, "Filters");
   openFilters = () => { if (Object.values(chosen).some(Boolean) && filters.hidden) filterButton.click(); };
-  body.append(kpis, overview, more, h("p", { style: "margin-top:26px" }, h("a", { href: "/report" }, "Print a one-page report")));
+  body.append(kpis, overview, more, space.el, h("p", { style: "margin-top:26px" }, h("a", { href: "/report" }, "Print a one-page report")));
   return h("div", { class: "board" }, h("div", { class: "row between board-head" }, h("div", {}, heading, h("p", { class: "muted", style: "margin-top:6px" }, d.is_sample ? "Sample customers. " : `From ${d.filename}. `, "Click a graph to filter.")),
       h("div", { class: "row" }, tab, filterButton, h("a", { class: "btn main slim", href: "/planner" }, "Plan a campaign"))), filters, body);
 }

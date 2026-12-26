@@ -189,6 +189,7 @@ docker run -p 8000:8000 -v telcopulse-data:/app/store -e TELCOPULSE_LOGIN=on -e 
 | `src/pipeline.py`, `train.py`, `benchmark.py`, `retrain.py` | Building the model |
 | `src/planner.py` | Chooses who to call within the limits |
 | `src/calls.py` | Call queue, history and offer results |
+| `src/static/space.js` | The 3D customer map: projection, drawing, dragging and picking |
 | `src/experiment.py` | Control group: random split, outcome and confidence range |
 | `src/insights.py` | Numbers behind the dashboard graphs |
 | `src/drift.py` | Compares new customers with the training customers (PSI and KS test) |

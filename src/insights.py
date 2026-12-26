@@ -75,7 +75,7 @@ def dashboard(batch_id, chosen, left_out=()):
         "groups": {d: groups(d) for d in DIMENSIONS},
         "reasons": [{"name": k, "customers": int(v)} for k, v in reasons.items()],
         "spread": [int(c) for c in counts],
-        "map": [[r.customer_id, r.monthly, round(r.prob * 100, 1), r.level] for r in dots.itertuples()],
+        "map": [[r.customer_id, r.monthly, round(r.prob * 100, 1), r.level, int(r.tenure)] for r in dots.itertuples()],
         "top_ids": risky[~risky["customer_id"].isin(left_out)].sort_values("expected_loss", ascending=False)["customer_id"].head(6).tolist(),
     }
 

@@ -12,11 +12,11 @@ async function buildScene() {
   const T = await import("/static/three.js"), canvas = h("canvas", { "aria-hidden": "true" });
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "low-power" });  // Throws where 3D is not available.
   renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.setClearColor(NET.night);
-  const world = new T.Scene(), camera = new T.PerspectiveCamera(32, 1, 1, 120), mat = (color, more) => new T.MeshStandardMaterial({ color, roughness: .62, metalness: .12, ...more });
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.setClearColor(NET.night);
+  const world = new T.Scene(), camera = new T.PerspectiveCamera(32, 1, 1, 120), mat = (color, { roughness, metalness, ...more } = {}) => new T.MeshLambertMaterial({ color, ...more });
   world.fog = new T.Fog(NET.night, 30, 58);
   const air = new T.HemisphereLight(0xffe3d6, 0x2a1018, 1.15); world.add(air);
-  const sun = new T.DirectionalLight(0xffdfc4, 3.1); sun.position.set(-11, 17, 8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
+  const sun = new T.DirectionalLight(0xffdfc4, 3.1); sun.position.set(-11, 17, 8); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
   Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 13, bottom: -13, near: 2, far: 46 }); world.add(sun);
   const warm = new T.PointLight(0xff8a4a, 26, 9, 1.9); warm.position.set(0, 1.6, 0); world.add(warm);
   const M = { floor: mat(NET.floor, { roughness: .92, metalness: 0 }), plate: mat(NET.plate, { roughness: .7 }), steel: mat(NET.steel, { roughness: .38, metalness: .45 }), white: mat(0xf3ece7, { roughness: .45 }), dark: mat(0x23161b, { roughness: .5, metalness: .4 }),
@@ -57,12 +57,12 @@ async function buildScene() {
   const city = new T.Group(); world.add(city);
   const tile = new T.RoundedBoxGeometry(1, 1, 1, 3, .06), block = new T.RoundedBoxGeometry(1, 1, 1, 2, .07), relay = new T.RoundedBoxGeometry(.34, .22, .34, 2, .05), rod = new T.CylinderGeometry(1, 1, 1, 8), hit = new T.CylinderGeometry(1, 1, 1, 12);
   hit.rotateY(.26);
-  let pace = 1.5, shot = null, tall = false, places = [], pulses = [], stacks = [], risen = 1, yaw = 0, swing = 0, tilt = .72, aim = { yaw: 0, tilt: .72 }, W = 0, H = 0;
+  let sharp = Math.min(1.25, devicePixelRatio || 1), pace = 1.5, shot = null, tall = false, places = [], pulses = [], stacks = [], risen = 1, yaw = 0, swing = 0, tilt = .72, aim = { yaw: 0, tilt: .72 }, W = 0, H = 0;
   function populate(groups, cuts, again) {
     city.traverse(x => { if (x.isInstancedMesh) x.dispose(); else if (x.isSprite || x.userData.own) x.material.dispose(); }); city.clear(); places = []; pulses = []; stacks = [];
     const level = v => v >= cuts[1] ? "HIGH" : v >= cuts[0] ? "MEDIUM" : "LOW", order = Object.keys(CONTRACT_NAME).flatMap(c => ["Fiber optic", "DSL", "No"].map(i => groups.find(g => g.contract === c && g.internet === i))).filter(Boolean);
     const sized = order.map(g => { const n = Math.ceil(Math.sqrt(g.blocks.length)), gap = Math.min(.5, 3.2 / n); return { g, n, gap, size: n * gap + .5 }; });  // Very large groups are drawn smaller so they never touch the next one.
-    const levels = { HIGH: [], MEDIUM: [], LOW: [] }, wide = (W - 430) / H > 1.5;
+    const levels = { HIGH: [], MEDIUM: [], LOW: [] }, wide = W / H > 1.45;
     for (const d of sized) {
       const a = STAND[Object.keys(CONTRACT_NAME).indexOf(d.g.contract) * 3 + ["Fiber optic", "DSL", "No"].indexOf(d.g.internet)], x = Math.cos(a) * (tall ? 4.9 : wide ? 9.2 : 7.7), z = Math.sin(a) * (tall ? 7.6 : 6.6);
       const plate = put(tile, M.plate, x, .1, z, city); plate.scale.set(d.size, .2, d.size);
@@ -84,16 +84,19 @@ async function buildScene() {
   function grow() { for (const { m, list } of stacks) { list.forEach((b, i) => { const t = Math.max(0, Math.min(1, (risen - b.wait) / .5)), y = Math.max(.02, b.y * (1 - (1 - t) ** 3)); o.position.set(b.x, .2 + y / 2, b.z); o.quaternion.identity(); o.scale.set(b.w, y, b.w); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.instanceMatrix.needsUpdate = true; } renderer.shadowMap.needsUpdate = true; }
   renderer.shadowMap.autoUpdate = false;
   function look(side) {
-    const home = tall ? Math.max(29, 23.5 * H / W) : 25.5 + Math.max(0, 1.6 - (W - side) / H) * 11.5, s = shot, far = s ? home + (s.far * (tall ? 1.3 : 1) - home) * s.film : home, k = s ? s.film : 0, dark = s ? s.dark : 0;
+    const home = tall ? Math.max(29, 23.5 * H / W) : shot ? 25.5 + Math.max(0, 1.6 - (W - side) / H) * 11.5 : 22.6 + Math.max(0, 1.7 - W / H) * 11, s = shot, far = s ? home + (s.far * (tall ? 1.3 : 1) - home) * s.film : home, k = s ? s.film : 0, dark = s ? s.dark : 0;
     sky.visible = pool.visible = !!s; pool.material.opacity = .2 + .6 * dark; sky.material.color.setScalar(.35 + .65 * dark); world.fog.color.copy(night).lerp(dusk, dark); world.fog.near = (tall ? 40 : 30) * (1 - k) + 14 * k; world.fog.far = (tall ? 75 : 58) * (1 - k) + 60 * k;
     sun.intensity = 3.1 - 2.1 * dark; air.intensity = 1.15 - .55 * dark; warm.intensity = 26 + 60 * dark; warm.distance = 9 + 8 * dark; M.LOW.emissiveIntensity = dark * 1.1;
     M.LOW.color.copy(pale).lerp(dim, s ? s.focus : 0); M.HIGH.emissiveIntensity = .55 + (s ? s.focus * (.35 + .3 * Math.sin(s.time * 3.2)) : 0);
     if (s) { yaw = s.yaw; tilt = s.tilt; }
-    camera.position.set(Math.sin(yaw) * Math.cos(tilt) * far, Math.sin(tilt) * far, Math.cos(yaw) * Math.cos(tilt) * far); camera.lookAt(0, (tall ? .4 : 1.15) * (1 - k) + (s ? s.aim : 0) * k, 0); camera.aspect = W / H; camera.setViewOffset(W, H, -side / 2, (tall ? 0 : 40) * (1 - k) + (s && tall ? H * .17 : 0), W, H); camera.updateProjectionMatrix();
+    camera.position.set(Math.sin(yaw) * Math.cos(tilt) * far, Math.sin(tilt) * far, Math.cos(yaw) * Math.cos(tilt) * far); camera.lookAt(0, (tall ? .4 : 1.15) * (1 - k) + (s ? s.aim : 0) * k, 0); camera.aspect = W / H; camera.setViewOffset(W, H, -side / 2, (tall ? 0 : shot ? 40 : H * .06) * (1 - k) + (s && tall ? H * .17 : 0), W, H); camera.updateProjectionMatrix();
   }
   const at = new T.Vector3(), ray = new T.Raycaster(), mouse = new T.Vector2();
-  return { canvas, populate, places: () => places,
-    size(w, ht) { const was = tall; W = w; H = ht; tall = w / ht < 1; renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1)); renderer.setSize(w, ht, false); return was !== tall; },
+  return { canvas, populate,
+    get growing() { return risen < 1; },
+    /* Fewer pixels when this computer is too slow. The text stays sharp, because it is not part of the picture. */
+    ease() { if (sharp <= .7) return false; sharp = Math.max(.7, sharp - .25); renderer.setPixelRatio(sharp); renderer.setSize(W, H, false); return true; }, places: () => places,
+    size(w, ht) { const was = tall; W = w; H = ht; tall = w / ht < 1; renderer.setPixelRatio(sharp); renderer.setSize(w, ht, false); return was !== tall; },
     turn(dx, dy) { aim.yaw = Math.max(-1.1, Math.min(1.1, aim.yaw - dx * .005)); aim.tilt = Math.max(.32, Math.min(1.25, aim.tilt + dy * .004)); }, home() { aim = { yaw: 0, tilt: .72 }; },
     screen(p) { at.set(p.x, p.top + .45, p.z).project(camera); return { x: (at.x + 1) / 2 * W, y: (1 - at.y) / 2 * H }; },
     pick(x, y) { mouse.set(x / W * 2 - 1, 1 - y / H * 2); ray.setFromCamera(mouse, camera); return ray.intersectObjects(places.map(p => p.target))[0]?.object.userData.group || null; },
@@ -108,55 +111,45 @@ async function buildScene() {
     }, finish() { risen = 1; grow(); } };
 }
 
-/* Puts the scene behind the opening panel and keeps the labels and the card in place. `onPick` receives the clicked group. */
+/* The scene in its own panel, with the customer groups listed beside it. It is only redrawn when something changes. */
 function customerNetwork(getData, act, onReplay) {
-  const still = matchMedia("(prefers-reduced-motion:reduce)").matches, labels = h("div", { class: "net-labels" }), card = h("div", { class: "net-card", hidden: true }), view = h("div", { class: "net-view" }), box = h("div", { class: "net" }, view), note = h("p", { class: "net-note" });
-  const pause = h("button", { class: "hero-pause", type: "button", onclick: () => { run = !run; pause.textContent = run ? "Pause" : "Play"; wake(); } }, "Pause"), reset = h("button", { class: "hero-pause", type: "button", onclick: () => { scene3d.home(); wake(1500); } }, "Reset view"), replay = h("button", { class: "hero-pause", type: "button", onclick: onReplay }, "Watch intro");
-  let run = !still, shown = false, seen = true, frame = 0, last = 0, clock = 0, busy = 0, drag = null, open = null, tags = [], timed = 0, slow = 0, W = 0, H = 0, S = null, side = () => matchMedia("(min-width:1181px)").matches ? Math.min(430, W * .39) : 0;
-  function place() {
-    for (const { el, p } of tags) { const s = S.screen(p); const half = el.offsetWidth / 2 + 6; el.style.transform = `translate(${Math.max(side() + half + 14, Math.min(W - half, s.x))}px,${s.y}px) translate(-50%,-100%)`; el.style.opacity = s.x < side() - 40 || s.x > W + 10 ? 0 : 1; }
-    if (open) { const p = S.places().find(q => q.g === open); if (p) { const s = S.screen(p), cw = card.offsetWidth, ch = card.offsetHeight; card.style.transform = `translate(${Math.max(side() + 12, Math.min(W - cw - 14, s.x + 84 + cw > W ? s.x - cw - 70 : s.x + 84))}px,${Math.max(14, Math.min(H - ch - 14, s.y - ch / 2))}px)`; } }
+  const view = h("div", { class: "net-view" }), tag = h("div", { class: "net-tag", hidden: true }), list = h("ul", { class: "net-list" }), note = h("p", { class: "net-note" });
+  const reset = h("button", { class: "link", type: "button", hidden: true, onclick: () => { S.home(); reset.hidden = true; wake(); } }, "Reset view"), replay = h("button", { class: "link", type: "button", onclick: onReplay }, "Watch the intro");
+  const box = h("div", { class: "net" }, view, h("div", { class: "net-side" }, h("h2", {}, "Customer groups"), list, h("div", { class: "net-foot" }, note, h("div", { class: "row" }, replay, reset))));
+  let S = null, shown = false, seen = true, frame = 0, last = 0, until = 0, drag = null, over = null, picked = null, W = 0, H = 0;
+  const same = (a, b) => a && b && a.contract === b.contract && a.internet === b.internet;
+  function label() {
+    const g = over || picked || S.places()[0]?.g, p = S.places().find(q => q.g === g); S.mark(g); tag.hidden = !p; if (!p) return;
+    const s = S.screen(p); tag.textContent = groupName(g); tag.style.transform = `translate(${Math.max(70, Math.min(W - 70, s.x))}px,${Math.max(26, s.y)}px) translate(-50%,-100%)`;
   }
   function tick(t) {
-    frame = 0; if (!shown || !seen || !box.isConnected || document.hidden || !S) { last = 0; return; }
-    // About 30 pictures a second is smooth enough for slow movement and keeps laptops cool.
-    if (last && t - last < (drag ? 14 : 30)) { frame = requestAnimationFrame(tick); return; }
-    const gap = last ? t - last : 0, step = Math.min(.08, (t - (last || t)) / 1000); last = t; if (run) clock += step;
-    if (run && gap && ++timed === 20 && slow > 2600) { run = false; pause.textContent = "Play"; }  // Too slow for this computer, so it stays a still picture.
-    if (timed < 20) slow += Math.min(400, gap);
-    S.draw(clock, step, side(), run && !open);  // The view holds still while a card is open.
-    place();
-    if (run || t < busy || drag) frame = requestAnimationFrame(tick); else last = 0;
+    frame = 0; if (!shown || !seen || !box.isConnected || !S || !W) { last = 0; return; }
+    const step = Math.min(.05, last ? (t - last) / 1000 : 0); last = t;
+    S.draw(0, step, 0, false); label();
+    if (S.growing || t < until || drag) frame = requestAnimationFrame(tick); else last = 0;
   }
-  function wake(ms = 1700) { busy = performance.now() + ms; if (!frame) frame = requestAnimationFrame(tick); }
-  function choose(g) {
-    open = g; S.mark(g); card.hidden = !g; for (const t of tags) t.el.setAttribute("aria-pressed", String(t.p.g === g)); if (!g) return wake(300);
-    const hot = tone(g);
-    card.replaceChildren(h("div", { class: "row between", style: "flex-wrap:nowrap" }, h("span", { class: "net-chip " + hot }, `${Math.round(g.at_risk / g.customers * 100)}% may leave`), h("button", { class: "net-x", type: "button", "aria-label": "Close", onclick: () => choose(null) }, "×")), h("strong", {}, groupName(g)),
-      h("div", { class: "net-bar" }, h("i", { style: `width:${g.at_risk / g.customers * 100}%` })), h("p", {}, `${n0(g.at_risk)} of ${plural(g.customers, "customer")} at risk. Likely loss: ${money(g.loss)} a year.`),
-      h("button", { class: "btn hero-main slim", type: "button", onclick: () => act(g) }, "Show only this group"));
-    wake(600);
-  }
-  function fill(again) {
-    const d = getData(), N = d.network; if (!S) return; open = null; card.hidden = true; S.populate(N.groups, d.cuts, again && !still); if (still) S.finish();
-    tags = S.places().map(p => ({ p, el: h("button", { class: "net-tag" + (p.g.at_risk ? "" : " calm"), type: "button", "aria-pressed": "false", onclick: () => choose(open === p.g ? null : p.g) }, h("span", {}, groupName(p.g)), p.g.at_risk ? h("b", { class: tone(p.g) }, `${n0(p.g.at_risk)} at risk`) : "") }));
-    labels.replaceChildren(...tags.map(t => t.el)); note.textContent = `1 building = ${plural(N.per_block, "customer")}`; wake(2200);
+  function wake(ms = 900) { until = performance.now() + ms; if (!frame) frame = requestAnimationFrame(tick); }
+  const light = g => { if (over === g) return; over = g; for (const li of list.children) li.firstChild.classList.toggle("lit", li.g === g); wake(60); };
+  function fill(grow) {
+    const N = getData().network; if (S) S.populate(N.groups, getData().cuts, grow && !calmMotion); over = null;
+    list.replaceChildren(...[...N.groups].sort((a, b) => b.at_risk - a.at_risk || b.customers - a.customers).map(g => { const li = h("li", {}, h("button", { type: "button", "aria-pressed": String(g === picked), onclick: () => act(g === picked ? null : g), onmouseenter: () => light(g), onmouseleave: () => light(null), onfocus: () => light(g), onblur: () => light(null) },
+      h("span", {}, groupName(g)), h("b", { class: "num" }, n0(g.at_risk)), h("i", { class: "num" }, `of ${n0(g.customers)}`), h("u", { class: tone(g), style: `width:${g.at_risk / g.customers * 100}%` }))); li.g = g; return li; }));
+    note.textContent = `1 building is ${plural(N.per_block, "customer")}. Taller means more likely to leave.`; wake();
   }
   async function start(fallback, quiet) {
+    fill(false);
     try { scene3d = scene3d || await buildScene(); } catch { fallback(); return; }  // No 3D here, so the caller shows the simpler map.
     if (!box.isConnected) return;
-    S = scene3d; S.home(); S.film(null); view.prepend(S.canvas); box.classList.add("ready");
-    new ResizeObserver(() => { W = view.clientWidth; H = view.clientHeight; if (W && H) { if (S.size(W, H) && tags.length) fill(false); wake(300); } }).observe(view);
+    S = scene3d; S.home(); S.film(null); view.replaceChildren(S.canvas, tag); box.classList.add("ready");
+    new ResizeObserver(() => { W = view.clientWidth; H = view.clientHeight; if (W && H) { if (S.size(W, H)) fill(false); wake(100); } }).observe(view);
+    new IntersectionObserver(e => { seen = e[0].isIntersecting; if (seen) wake(100); }).observe(view);
     W = view.clientWidth || 1; H = view.clientHeight || 1; S.size(W, H);
-    new IntersectionObserver(e => { seen = e[0].isIntersecting; wake(300); }).observe(box);
     const spot = e => { const b = view.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }, c = S.canvas;
     c.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, moved: false }; c.setPointerCapture(e.pointerId); };
-    c.onpointermove = e => { if (!drag) { c.style.cursor = S.pick(...spot(e)) ? "pointer" : "grab"; return; } const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (drag.moved || Math.hypot(dx, dy) > 5) { drag.moved = true; S.turn(dx, e.pointerType === "touch" ? 0 : dy); drag.x = e.clientX; drag.y = e.clientY; wake(); } };
-    c.onpointerup = e => { const was = drag; drag = null; if (!was?.moved) choose(S.pick(...spot(e))); wake(); }; c.onpointercancel = () => { drag = null; };
+    c.onpointermove = e => { if (!drag) { const g = S.pick(...spot(e)); c.style.cursor = g ? "pointer" : "grab"; light(g); return; } const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (drag.moved || Math.hypot(dx, dy) > 5) { drag.moved = true; reset.hidden = false; S.turn(dx, e.pointerType === "touch" ? 0 : dy); drag.x = e.clientX; drag.y = e.clientY; wake(); } };
+    c.onpointerleave = () => light(null);
+    c.onpointerup = e => { const was = drag; drag = null; const g = !was?.moved && S.pick(...spot(e)); if (g) act(g === picked ? null : g); }; c.onpointercancel = () => { drag = null; };
     fill(!quiet);
   }
-  document.addEventListener("visibilitychange", () => wake(300));
-  if (still) pause.hidden = true;
-  view.append(labels, card); box.append(h("div", { class: "net-foot" }, h("div", { class: "net-key" }, ["HIGH", "MEDIUM", "LOW"].map(k => h("span", {}, h("i", { class: k }), LEVEL[k]))), note, h("div", { class: "row", style: "gap:8px" }, reset, replay, pause)));
-  return { el: box, start, update(chosen) { fill(false); if (S && chosen.contract && chosen.internet) { const p = S.places().find(q => q.g.contract === chosen.contract && q.g.internet === chosen.internet); if (p) { S.mark(p.g); tags.forEach(t => t.el.setAttribute("aria-pressed", String(t.p === p))); } } }, show(on) { shown = on; if (on) wake(); } };
+  return { el: box, start, show(on) { shown = on; if (on) wake(); }, update(chosen) { picked = getData().network.groups.find(g => same(g, { contract: chosen.contract, internet: chosen.internet })) || null; fill(false); } };
 }

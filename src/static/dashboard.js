@@ -70,7 +70,7 @@ function segments(options, value, onpick) {
   const el = h("div", { class: "seg", role: "group" }, options.map(([k, t]) => h("button", { type: "button", "aria-pressed": String(k === value), onclick: e => { el.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b === e.currentTarget)); onpick(k); } }, t)));
   return el;
 }
-const barLook = { borderRadius: 4, maxBarThickness: 38 };
+const barLook = { borderRadius: 12, maxBarThickness: 38 };
 const pointer = (e, els) => { e.native.target.style.cursor = els.length ? "pointer" : "default"; };
 function setData(ref, values, colors) {
   const c = ref.chart; if (!c) return;
@@ -105,10 +105,10 @@ async function dashboardPage() {
     h("section", { style: "margin-top:26px" }, uploader(d => { render(); uploadSummary(d); })), h("section", { class: "sheet", style: "margin-top:26px" }, columnsHelp()));
 
   let trendMode = "risk", barMode = "at_risk", turn = 0;
-  const dots = {}, donut = {}, trend = {}, contract = {}, internet = {}, why = {}, spread = {};
+  const dots = {}, donut = {}, trend = {}, contract = {}, internet = {}, spread = {};
   const loss = counter(v => money(v)), high = counter(v => n0(Math.round(v))), chance = counter(v => Math.round(v) + "%"), kept = h("div"), key = h("div", { class: "key" }), middle = h("div", { class: "center" });
   const heading = h("h1"), clear = h("button", { class: "link", onclick: () => { for (const k in chosen) { chosen[k] = ""; selects[k].value = ""; } load(); } }, "Clear filters");
-  const top = h("tbody"), recent = h("div", { class: "stack" }), body = h("div");
+  const deck = callDeck(() => load()), reasons = reasonBars(), first = h("div", { class: "first" }), recent = h("div", { class: "stack" }), body = h("div");
   const G = k => d.groups[k];
   const fade = (dim, colors) => G(dim).map((g, i) => (chosen[dim] && chosen[dim] !== g.name) ? colors[i] + "44" : colors[i]);
   const trendValues = () => G("tenure_group").map(g => trendMode === "risk" ? (g.average_risk == null ? null : +(g.average_risk * 100).toFixed(1)) : g.expected_loss);
@@ -132,7 +132,6 @@ async function dashboardPage() {
     setData(donut, [G("level").map(g => g.customers)], [fade("level", Object.values(RISK))]);
     setData(trend, [trendValues()]);
     for (const [ref, dim, colors] of [[contract, "contract", Object.values(CONTRACT_COLOR)], [internet, "internet", [C.c1, C.c1, C.c1]]]) setData(ref, [barValues(dim)], [fade(dim, colors)]);
-    if (why.chart) { why.chart.data.labels = d.reasons.map(r => r.name); setData(why, [d.reasons.map(r => r.customers)]); }
     setData(spread, [d.spread]);
     if (dots.chart) { dots.chart.data.datasets = mapSets(); dots.chart.update(); }
     mapNote.textContent = mapText(); space.update(); cloud.update(); net.update(chosen);
@@ -145,14 +144,12 @@ async function dashboardPage() {
     kept.hidden = !r.stayed.offers; kept.replaceChildren(h("span", {}, "Kept after an offer"), h("strong", { class: "num" }, money(r.stayed.yearly)));
     middle.replaceChildren(h("strong", {}, n0(G("level").reduce((a, g) => a + g.customers, 0))), h("span", {}, "customers"));
     key.replaceChildren(...G("level").map(g => h("button", { "aria-pressed": String(chosen.level === g.name), onclick: () => toggle("level", g.name) }, h("i", { style: `background:${RISK[g.name]}` }), LEVEL[g.name], h("b", {}, n0(g.customers)))));
-    top.replaceChildren(...d.top.slice(0, 4).map(c => {
-      const act = h("td");
-      const drawAct = () => act.replaceChildren(c.approved ? h("span", { class: "chip" }, STATUS[c.approved.status]) : h("button", { class: "btn slim", "aria-label": `Approve offer for ${who(c)}`, onclick: async e => { const o = await approve([c.customer_id], null, e.target); if (o?.[c.customer_id]) load(); } }, "Approve"));
-      drawAct();
-      return h("tr", {}, h("td", {}, h("button", { class: "cid", onclick: () => openCustomer(c, load) }, who(c))), h("td", { class: "num" }, h("strong", { style: `color:var(--${c.level.toLowerCase()})` }, pct(c.prob)), " risk"), h("td", { class: "offer muted" }, (c.approved || c.offers[0]).title), act);
-    }));
-    if (!d.top.length) top.append(h("tr", {}, h("td", { colspan: 4 }, "Nobody at high or medium risk here.")));
+    deck.set(d.top); reasons.set(d.reasons); drawFirst();
     recent.replaceChildren(...(d.recent_offers.length ? d.recent_offers.map(o => h("div", { class: "row between", style: "flex-wrap:nowrap" }, h("div", {}, h("strong", {}, o.name || o.customer_id), h("p", { class: "muted small" }, o.title)), h("span", { class: "chip" }, STATUS[o.status]))) : [h("p", { class: "muted" }, "Approve an offer and it appears here.")]));
+  }
+  function drawFirst() {
+    const g = G("tenure_group"), a = g[0];
+    first.replaceChildren(...(trendMode === "risk" ? [h("strong", {}, a.average_risk == null ? "None" : pct(a.average_risk)), h("span", {}, "chance of leaving in the first 6 months")] : [h("strong", {}, money(a.expected_loss)), h("span", {}, "likely yearly loss from customers in their first 6 months")]));
   }
   const mapSets = () => Object.keys(LEVEL).map(k => ({ label: LEVEL[k], data: d.map.filter(m => m[3] === k).map(m => ({ x: m[1], y: m[2], id: m[0] })), backgroundColor: RISK[k] + "b0", borderColor: C.card, borderWidth: 1, pointRadius: 5, pointHoverRadius: 9 }));
   const mapText = () => d.map.length < d.customers ? `Showing ${n0(d.map.length)} of ${n0(d.customers)} customers, picked at random. Click a dot to open one.` : "One dot per customer. Click a dot to open one.";
@@ -177,24 +174,24 @@ async function dashboardPage() {
     barMode = k;
     for (const [r, dim] of [[contract, "contract"], [internet, "internet"]]) { r.chart.data.datasets[0].label = k === "at_risk" ? "Customers at risk" : "Likely yearly loss"; setData(r, [barValues(dim)]); }
   }
-  const cTrend = chartCard("Risk by months as a customer", null, 300, () => ({ type: "line", data: { labels: G("tenure_group").map(g => g.name), datasets: [{ label: "Average", data: trendValues(), borderColor: C.main, borderWidth: 2.5, tension: .35, fill: true, pointRadius: 5, pointHoverRadius: 8, pointBackgroundColor: C.card, pointBorderWidth: 2.5,
-        backgroundColor: x => { const a = x.chart.chartArea; if (!a) return "transparent"; const g = x.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom); g.addColorStop(0, C.main + "40"); g.addColorStop(1, C.main + "03"); return g; } }] },
-        options: { ...bySide, ...click("tenure_group"), plugins: { legend: { display: false }, tooltip: { callbacks: { title: x => G("tenure_group")[x[0].dataIndex].name + " months as a customer", label: x => trendMode === "risk" ? ` ${x.parsed.y}% average chance of leaving` : ` ${money(x.parsed.y)} likely lost a year`, afterLabel: x => ` ${plural(G("tenure_group")[x.dataIndex].customers, "customer")}` } } }, scales: { x: { grid: { display: false } }, y: axisY(v => trendMode === "risk" ? v + "%" : short(v)) } } }),
-        { ref: Object.assign(trend, { format: v => trendText(v) }), size: "a-trend", controls: segments([["risk", "Risk"], ["money", "Money"]], "risk", k => { trendMode = k; setData(trend, [trendValues()]); }) }),
-    cDonut = chartCard("Customers by risk", null, 190, () => ({ type: "doughnut", data: { labels: Object.values(LEVEL), datasets: [{ label: "Customers", data: G("level").map(g => g.customers), backgroundColor: fade("level", Object.values(RISK)), borderWidth: 2, hoverOffset: 7 }] },
-        options: { cutout: "70%", layout: { padding: 6 }, ...click("level"), plugins: { legend: { display: false }, tooltip: { callbacks: { label: x => ` ${n0(x.parsed)} customers (${pct(x.parsed / Math.max(1, x.dataset.data.reduce((a, b) => a + b, 0)))})` } } } } }), { ref: donut, size: "a-donut", extra: middle, below: key }),
-    cWhy = chartCard("Why customers may leave", null, 300, () => ({ type: "bar", data: { labels: d.reasons.map(r => r.name), datasets: [{ label: "Customers", data: d.reasons.map(r => r.customers), backgroundColor: C.c1, borderRadius: 4, maxBarThickness: 24 }] }, options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0, maxTicksLimit: 6 } }, y: { grid: { display: false }, ticks: { autoSkip: false } } } } }), { ref: why, size: "a-why" }),
+  const cTrend = chartCard("Risk by months as a customer", null, 230, () => ({ type: "bar", data: { labels: G("tenure_group").map(g => g.name), datasets: [{ label: "Average", data: trendValues(), borderRadius: 20, borderSkipped: false, maxBarThickness: 22,
+        backgroundColor: x => { const a = x.chart.chartArea; if (!a) return "transparent"; const g = x.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom); g.addColorStop(0, "#ff7a5e"); g.addColorStop(.45, C.c1); g.addColorStop(1, C.main); return g; } }] },
+        options: { ...bySide, ...click("tenure_group"), plugins: { legend: { display: false }, tooltip: { callbacks: { title: x => G("tenure_group")[x[0].dataIndex].name + " months as a customer", label: x => trendMode === "risk" ? ` ${x.parsed.y}% average chance of leaving` : ` ${money(x.parsed.y)} likely lost a year`, afterLabel: x => ` ${plural(G("tenure_group")[x.dataIndex].customers, "customer")}` } } }, scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: false, font: { size: 11 } } }, y: axisY(v => trendMode === "risk" ? v + "%" : short(v)) } } }),
+        { ref: Object.assign(trend, { format: v => trendText(v) }), size: "a-trend", above: first, controls: segments([["risk", "Risk"], ["money", "Money"]], "risk", k => { trendMode = k; drawFirst(); setData(trend, [trendValues()]); }) }),
+    cDonut = chartCard("Customers by risk", null, 180, () => ({ type: "doughnut", data: { labels: Object.values(LEVEL), datasets: [{ label: "Customers", data: G("level").map(g => g.customers), backgroundColor: fade("level", Object.values(RISK)), borderWidth: 0, borderRadius: 9, spacing: 3, hoverOffset: 6 }] },
+        options: { cutout: "66%", layout: { padding: 6 }, ...click("level"), plugins: { legend: { display: false }, tooltip: { callbacks: { label: x => ` ${n0(x.parsed)} customers (${pct(x.parsed / Math.max(1, x.dataset.data.reduce((a, b) => a + b, 0)))})` } } } } }), { ref: donut, size: "a-donut", extra: middle, below: key, noTable: true }),
     cContract = chartCard("By contract", null, 250, bars1("contract", CONTRACT_NAME, Object.values(CONTRACT_COLOR)), { ref: Object.assign(contract, { format: v => barText(v) }), size: "w6", controls: segments([["at_risk", "Customers"], ["money", "Money"]], "at_risk", setBars) }),
     cInternet = chartCard("By internet service", null, 250, bars1("internet", INTERNET_NAME, [C.c1, C.c1, C.c1]), { ref: Object.assign(internet, { format: v => barText(v) }), size: "w6" });
-  const cTop = h("div", { class: "card a-top" }, h("div", { class: "card-head" }, h("h2", {}, "Call these customers first"), h("div", { class: "row" }, h("a", { href: "/customers" }, "See everyone"), h("span", { id: "callnow" }, callsLink()))),
-    h("div", { class: "tablewrap" }, h("table", { "aria-label": "Customers to call first, with their risk and offer" }, top)));
+  cTrend.prepend(silkArt());
+  const cWhy = h("div", { class: "card a-why" }, h("div", { class: "card-head" }, h("h2", {}, "Why customers may leave")), reasons.el);
+  const cTop = h("div", { class: "card a-top" }, h("div", { class: "card-head" }, h("h2", {}, "Call these first"), h("a", { href: "/customers" }, "See everyone")), deck.el, h("p", { id: "callnow" }, callsLink()));
   // The first tab holds only what a manager needs at a glance. Everything else is on the second.
   const space = customerSpace(() => d.map, openId), cloud = customerSpace(() => d.map, openId, true);
   const net = customerNetwork(() => d, g => { chosen.contract = selects.contract.value = g.contract; chosen.internet = selects.internet.value = g.internet; openFilters(); load(); }, () => { introAgain = true; go("/"); });
   // Browsers without 3D get the simpler customer map in the same place.
   const intro = h("p", {}, "Each block is a group of your customers. The tall red buildings are the people most likely to leave."), showHero = on => (net.el.isConnected ? net : cloud).show(on);
   const startHero = async () => { const shown = intro3d && d.at_risk ? await intro3d.play(d, () => net.el) : false; await net.start(() => { net.el.replaceWith(cloud.el); hero.classList.add("flat"); intro.textContent = "Every ball is one of your customers. The higher it sits, the more likely they are to leave."; cloud.show(!hero.hidden); }, shown); if (shown) intro3d.leave(); };
-  const overview = h("div", { class: "fit" }, cTrend, cDonut, cWhy, cTop);
+  const overview = h("div", { class: "fit" }, cTrend, h("div", { class: "col" }, cDonut, cWhy), cTop);
   const more = h("div", { class: "cards", hidden: true }, cContract, cInternet, chartCard("Customer map", null, 380, () => ({ type: "scatter", data: { datasets: mapSets() }, options: { onClick: (_e, els) => openDot(els), onHover: pointer, animation: false, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: x => ` ${x.raw.id}: ${x.parsed.y}% chance of leaving, ${money(x.parsed.x, true)} a month` } } }, scales: { x: { title: { display: true, text: "Monthly bill" }, ticks: { callback: v => short(v) } }, y: { min: 0, max: 100, title: { display: true, text: "Chance of leaving" }, ticks: { callback: v => v + "%" } } } } }), { ref: dots, size: "w8", above: mapNote, noTable: true }),
     h("div", { class: "card w4" }, h("div", { class: "card-head" }, h("h2", {}, "Latest offers"), h("a", { href: "/results" }, "See results")), recent),
     changesCard(diff), historyCard, chartCard("Spread of risk", "How many customers sit at each chance of leaving.", 290, () => ({ type: "bar", data: { labels: d.spread.map((_, i) => `${i * 10}-${i * 10 + 10}%`), datasets: [{ label: "Customers", data: d.spread, backgroundColor: C.main, borderRadius: 4, barPercentage: .92, categoryPercentage: .95 }] }, options: { ...bySide, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } }, y: axisY(n0) } } }), { ref: spread, size: "w12" }));

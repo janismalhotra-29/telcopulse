@@ -112,7 +112,7 @@ async function render() {
   if (mine !== visit || me.state !== "signed_in") return;
   clearCharts();
   main.replaceChildren(content);
-  mountCharts();
+  mountCharts(); revealCards(main);
   scrollTo(0, 0); main.focus({ preventScroll: true });
 }
 async function signOut() { await api("/api/logout", { method: "POST" }).catch(() => {}); me = {}; waitingCalls = 0; history.replaceState({}, "", "/"); start(); }

@@ -84,6 +84,17 @@ function slider(label, name, min, max, step, value, show, oninput) {
 }
 
 /* ---------- Dashboard ---------- */
+/* A number that counts to its value. It starts from what was shown before, so filtering reads as a change. */
+function counter(format) {
+  const el = h("strong", { class: "num" }), still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  let shown = 0, run = 0;
+  return { el, set(value) {
+    const from = shown, mine = ++run, start = performance.now(); shown = value;
+    if (still || document.hidden || from === value) { el.textContent = format(value); return; }
+    const step = t => { if (mine !== run) return; const k = Math.min(1, (t - start) / 900), e = 1 - (1 - k) ** 3; el.textContent = format(from + (value - from) * e); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  } };
+}
 async function dashboardPage() {
   const q = new URLSearchParams(location.search);
   const chosen = { level: q.get("level") || "", contract: q.get("contract") || "", internet: q.get("internet") || "", tenure_group: q.get("tenure_group") || "" };
@@ -94,7 +105,7 @@ async function dashboardPage() {
 
   let trendMode = "risk", barMode = "at_risk", turn = 0;
   const dots = {}, donut = {}, trend = {}, contract = {}, internet = {}, why = {}, spread = {};
-  const kpis = h("div", { class: "cards kpis" }), key = h("div", { class: "key" }), middle = h("div", { class: "center" });
+  const loss = counter(v => money(v)), high = counter(v => n0(Math.round(v))), chance = counter(v => Math.round(v) + "%"), kept = h("div"), key = h("div", { class: "key" }), middle = h("div", { class: "center" });
   const heading = h("h1"), clear = h("button", { class: "link", onclick: () => { for (const k in chosen) { chosen[k] = ""; selects[k].value = ""; } load(); } }, "Clear filters");
   const top = h("tbody"), recent = h("div", { class: "stack" }), body = h("div");
   const G = k => d.groups[k];
@@ -123,16 +134,14 @@ async function dashboardPage() {
     if (why.chart) { why.chart.data.labels = d.reasons.map(r => r.name); setData(why, [d.reasons.map(r => r.customers)]); }
     setData(spread, [d.spread]);
     if (dots.chart) { dots.chart.data.datasets = mapSets(); dots.chart.update(); }
-    mapNote.textContent = mapText(); space.update();
+    mapNote.textContent = mapText(); space.update(); cloud.update();
   }
   function draw() {
     const filtered = Object.values(chosen).some(Boolean), r = d.results.counts;
     heading.textContent = d.at_risk ? `${n0(d.at_risk)} of ${n0(d.customers)} customers may leave` : d.customers ? `None of these ${n0(d.customers)} customers look likely to leave` : "No customers match these filters";
     clear.hidden = !filtered;
-    const kpi = (label, value, note, cls = "") => h("div", { class: "card kpi " + cls }, h("span", {}, label), h("strong", {}, value), h("span", {}, note));
-    kpis.replaceChildren(kpi("Likely yearly loss", money(d.expected_loss), "If nobody calls them", "dark"),
-      kpi("Customers at risk", n0(d.at_risk), `Out of ${n0(d.customers)}`),
-      r.stayed.offers ? kpi("Kept after an offer", money(r.stayed.yearly), `${plural(r.stayed.offers, "customer")} stayed`) : kpi("Average chance of leaving", d.average_risk == null ? "None" : pct(d.average_risk), "Across all customers shown"));
+    loss.set(d.expected_loss); high.set(G("level")[0].customers * (!chosen.level || chosen.level === "HIGH")); chance.set((d.average_risk || 0) * 100);
+    kept.hidden = !r.stayed.offers; kept.replaceChildren(h("span", {}, "Kept after an offer"), h("strong", { class: "num" }, money(r.stayed.yearly)));
     middle.replaceChildren(h("strong", {}, n0(G("level").reduce((a, g) => a + g.customers, 0))), h("span", {}, "customers"));
     key.replaceChildren(...G("level").map(g => h("button", { "aria-pressed": String(chosen.level === g.name), onclick: () => toggle("level", g.name) }, h("i", { style: `background:${RISK[g.name]}` }), LEVEL[g.name], h("b", {}, n0(g.customers)))));
     top.replaceChildren(...d.top.slice(0, 4).map(c => {
@@ -179,20 +188,22 @@ async function dashboardPage() {
   const cTop = h("div", { class: "card a-top" }, h("div", { class: "card-head" }, h("h2", {}, "Call these customers first"), h("div", { class: "row" }, h("a", { href: "/customers" }, "See everyone"), h("span", { id: "callnow" }, callsLink()))),
     h("div", { class: "tablewrap" }, h("table", { "aria-label": "Customers to call first, with their risk and offer" }, top)));
   // The first tab holds only what a manager needs at a glance. Everything else is on the second.
-  const space = customerSpace(() => d.map, openId);
+  const space = customerSpace(() => d.map, openId), cloud = customerSpace(() => d.map, openId, true);
   const overview = h("div", { class: "fit" }, cTrend, cDonut, cWhy, cTop);
   const more = h("div", { class: "cards", hidden: true }, cContract, cInternet, chartCard("Customer map", null, 380, () => ({ type: "scatter", data: { datasets: mapSets() }, options: { onClick: (_e, els) => openDot(els), onHover: pointer, animation: false, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: x => ` ${x.raw.id}: ${x.parsed.y}% chance of leaving, ${money(x.parsed.x, true)} a month` } } }, scales: { x: { title: { display: true, text: "Monthly bill" }, ticks: { callback: v => short(v) } }, y: { min: 0, max: 100, title: { display: true, text: "Chance of leaving" }, ticks: { callback: v => v + "%" } } } } }), { ref: dots, size: "w8", above: mapNote, noTable: true }),
     h("div", { class: "card w4" }, h("div", { class: "card-head" }, h("h2", {}, "Latest offers"), h("a", { href: "/results" }, "See results")), recent),
     changesCard(diff), historyCard, chartCard("Spread of risk", "How many customers sit at each chance of leaving.", 290, () => ({ type: "bar", data: { labels: d.spread.map((_, i) => `${i * 10}-${i * 10 + 10}%`), datasets: [{ label: "Customers", data: d.spread, backgroundColor: C.main, borderRadius: 4, barPercentage: .92, categoryPercentage: .95 }] }, options: { ...bySide, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } }, y: axisY(n0) } } }), { ref: spread, size: "w12" }));
   const start = new URLSearchParams(location.search).get("view") === "3d" ? "space" : "overview";
-  const tab = segments([["overview", "Overview"], ["more", "More detail"], ["space", "3D view"]], start, k => { overview.hidden = k !== "overview"; more.hidden = k !== "more"; space.show(k === "space"); });
+  const tab = segments([["overview", "Overview"], ["more", "More detail"], ["space", "3D view"]], start, k => { overview.hidden = k !== "overview"; more.hidden = k !== "more"; hero.hidden = k === "space"; cloud.show(k !== "space"); space.show(k === "space"); });
   const filters = h("div", { class: "filters", id: "filters", hidden: !Object.values(chosen).some(Boolean) }, field("Risk", selects.level), field("Contract", selects.contract), field("Internet", selects.internet), field("Time as a customer", selects.tenure_group), clear);
   const filterButton = h("button", { class: "btn slim", "aria-controls": "filters", "aria-expanded": String(!filters.hidden), onclick: () => { filters.hidden = !filters.hidden; filterButton.setAttribute("aria-expanded", String(!filters.hidden)); } }, "Filters");
   openFilters = () => { if (Object.values(chosen).some(Boolean) && filters.hidden) filterButton.click(); };
-  if (start === "space") { overview.hidden = true; waitingMounts.push(() => space.show(true)); }
-  body.append(kpis, overview, more, space.el, h("p", { style: "margin-top:26px" }, h("a", { href: "/report" }, "Print a one-page report")));
-  return h("div", { class: "board" }, h("div", { class: "row between board-head" }, h("div", {}, heading, h("p", { class: "muted", style: "margin-top:6px" }, d.is_sample ? "Sample customers. " : `From ${d.filename}. `, "Click a graph to filter.")),
-      h("div", { class: "row" }, tab, filterButton, h("a", { class: "btn main slim", href: "/planner" }, "Plan a campaign"))), filters, body);
+  if (start === "space") { overview.hidden = true; waitingMounts.push(() => space.show(true)); } else waitingMounts.push(() => cloud.show(true));
+  const hero = h("section", { class: "hero", hidden: start === "space" }, h("div", { class: "hero-text" }, heading, h("p", {}, "Every ball is one of your customers. The higher it sits, the more likely they are to leave."),
+      h("div", { class: "row" }, h("a", { class: "btn hero-main", href: "/planner" }, "Plan a campaign"), h("a", { class: "btn hero-side", href: "/customers" }, "See who they are")),
+      h("div", { class: "facts3" }, h("div", {}, h("span", {}, "Likely yearly loss"), loss.el), h("div", {}, h("span", {}, "At high risk"), high.el), h("div", {}, h("span", {}, "Average chance"), chance.el), kept)), cloud.el);
+  body.append(overview, more, space.el, h("p", { style: "margin-top:26px" }, h("a", { href: "/report" }, "Print a one-page report")));
+  return h("div", { class: "board" }, hero, h("div", { class: "row between board-head" }, tab, h("div", { class: "row" }, h("span", { class: "muted" }, d.is_sample ? "Sample customers. " : `From ${d.filename}. `, "Click a graph to filter."), filterButton)), filters, body);
 }
 
 /* ---------- Churn prediction ---------- */

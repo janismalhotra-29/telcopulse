@@ -88,7 +88,7 @@ function drawBar(waiting) {
   topBar.replaceChildren(h("button", { class: "burger", "aria-label": "Open the menu", onclick: () => document.body.classList.toggle("menu") }, h("i"), h("i"), h("i")),
     h("strong", {}, (PAGES[here] || PAGES["/"])[0]),
     h("div", { class: "who" }, h("button", { class: "round", "aria-label": "Find a customer", title: "Find a customer (Ctrl+K)", onclick: openSearch }, icon("find")), h("button", { class: "round", "aria-label": document.documentElement.dataset.theme === "dark" ? "Use light colours" : "Use dark colours", title: "Light or dark", onclick: () => { setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true); render(); } }, icon("theme")),
-      me.demo ? h("a", { class: "btn main slim", href: "https://github.com/janismalhotra-29/telcopulse", target: "_blank", rel: "noopener" }, h("span", { class: "wide" }, "View the\u00a0"), "code") : h("button", { class: "btn main slim", onclick: openUpload }, "Upload", h("span", { class: "wide" }, "\u00a0customers")),
+      !me.demo && h("button", { class: "btn main slim", onclick: openUpload }, "Upload", h("span", { class: "wide" }, "\u00a0customers")),
       me.demo || me.testing ? h("span", { class: "chip" }, me.demo ? "Live demo" : "Testing mode") : [h("span", {}, me.username), h("button", { class: "link", onclick: signOut }, "Sign out")]));
 }
 function openUpload() {

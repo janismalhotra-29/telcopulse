@@ -176,6 +176,20 @@ main:has(.board){max-width:1240px;padding:36px 40px 80px}
 @media (max-width:760px){main:has(.board){padding:22px 16px 60px}.board .cards.kpis{grid-template-columns:1fr;gap:14px}.fit,.board .cards:not(.kpis){gap:16px;margin-top:16px}.board .kpi,.board .card:not(.kpi){padding:18px}.a-top .offer{display:none}}
 .burger{flex:none}
 
+/* Opening picture of the dashboard. Dark in both themes, so the customers glow. */
+.hero{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);min-height:430px;border-radius:20px;color:#fff;background:radial-gradient(70% 95% at 76% 42%,#5c1a2d 0,#2c1019 52%,#170b0f 100%)}
+.hero-text{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;gap:20px;padding:44px 0 40px 46px}
+.board .hero h1{font-size:clamp(2rem,1.1rem + 2.1vw,3rem);line-height:1.06;letter-spacing:-.035em;font-weight:800;max-width:12ch}
+.hero p{color:#dcc8cf;max-width:38ch;font-size:1.04rem}
+.hero .btn{border-color:#fff}.hero .hero-main{background:#fff;color:#4e1020}.hero .hero-main:hover{background:#f6dfe5}.hero .hero-side{border-color:#8d5d6b;color:#fff}.hero .hero-side:hover{background:#ffffff1c}
+.facts3{align-self:flex-start;display:flex;flex-wrap:wrap;gap:14px 34px;margin-top:10px;padding-top:22px;border-top:1px solid #ffffff26}.facts3 span{display:block;color:#cdb4bc;font-size:.92rem}.facts3 strong{font-size:1.62rem;font-weight:800;letter-spacing:-.03em;line-height:1.25}
+.hero-map{position:relative;min-height:340px}.hero-map .space{position:absolute;inset:0;height:auto;min-height:0;margin:0}.hero-map .space-tip{background:#fff;color:#2a1d24}
+.hero-pause{position:absolute;right:18px;bottom:16px;min-height:36px;padding:4px 13px;border:1px solid #ffffff3d;border-radius:20px;background:#0000002e;color:#ecdde2;font-size:.86rem;font-weight:600;cursor:pointer}.hero-pause:hover{background:#ffffff24}
+.hero+.board-head{margin:26px 0 0}.board .hero~.filters{margin:18px 0 0}
+[data-theme=dark] .hero{outline:1px solid #45202c}
+@media (max-width:1080px){.hero{grid-template-columns:1fr}.hero-text{padding:34px 28px 0}.board .hero h1{max-width:18ch}.hero-map{min-height:330px}}
+@media (max-width:760px){.hero{border-radius:16px}.hero-text{padding:28px 20px 0;gap:16px}.facts3{gap:12px 26px}.facts3 strong{font-size:1.35rem}.hero-map{min-height:280px}}
+
 /* 3D customer map */
 .space-card{margin-top:26px;scroll-margin-top:84px}
 .space{position:relative;height:min(62vh,560px);min-height:380px;margin:10px 0 14px}.space canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:pan-y;border-radius:10px}.space canvas:active{cursor:grabbing}

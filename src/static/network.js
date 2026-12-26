@@ -3,6 +3,8 @@
 // its height is their chance of leaving, and its colour is their risk level. Everything is modelled here from simple shapes.
 let scene3d = null;  // One 3D view is made once and reused, because browsers allow only a few.
 const NET = { high: 0xff4d57, medium: 0xf2a93b, low: 0xe9e2dc, night: 0x1a0e13, floor: 0x3d252e, plate: 0x3f2630, steel: 0xcfc4c2, line: 0xffb066 };
+// What this computer can draw smoothly is remembered, so the next visit starts near the right level and tries one step sharper.
+const saved = (k, v) => { try { return v === undefined ? localStorage.getItem("telcopulse-" + k) : localStorage.setItem("telcopulse-" + k, v); } catch { return null; } };
 const groupName = g => `${CONTRACT_NAME[g.contract]}, ${INTERNET_NAME[g.internet].toLowerCase().replace("dsl", "DSL")}`;
 const tone = g => { const s = g.at_risk / g.customers; return s >= .5 ? "HIGH" : s >= .1 ? "MEDIUM" : "LOW"; };  // From the share of the group that may leave.
 // Where each group stands around the tower, in the order of the contract and internet names. The gap at the back keeps the tower clear.
@@ -13,13 +15,13 @@ async function buildScene() {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "low-power" });  // Throws where 3D is not available.
   renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.setClearColor(NET.night);
-  const world = new T.Scene(), camera = new T.PerspectiveCamera(32, 1, 1, 120), mat = (color, { roughness, metalness, ...more } = {}) => new T.MeshLambertMaterial({ color, ...more });
+  const world = new T.Scene(), camera = new T.PerspectiveCamera(32, 1, 1, 120), mat = (color, more) => new T.MeshStandardMaterial({ color, roughness: .62, metalness: .12, ...more });
   world.fog = new T.Fog(NET.night, 30, 58);
   const air = new T.HemisphereLight(0xffe3d6, 0x2a1018, 1.15); world.add(air);
-  const sun = new T.DirectionalLight(0xffdfc4, 3.1); sun.position.set(-11, 17, 8); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
+  const sun = new T.DirectionalLight(0xffdfc4, 3.1); sun.position.set(-11, 17, 8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
   Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 13, bottom: -13, near: 2, far: 46 }); world.add(sun);
   const warm = new T.PointLight(0xff8a4a, 26, 9, 1.9); warm.position.set(0, 1.6, 0); world.add(warm);
-  const M = { floor: mat(NET.floor, { roughness: .92, metalness: 0 }), plate: mat(NET.plate, { roughness: .7 }), steel: mat(NET.steel, { roughness: .38, metalness: .45 }), white: mat(0xf3ece7, { roughness: .45 }), dark: mat(0x23161b, { roughness: .5, metalness: .4 }),
+  const M = { floor: new T.MeshLambertMaterial({ color: NET.floor }), plate: mat(NET.plate, { roughness: .7 }), steel: mat(NET.steel, { roughness: .38, metalness: .45 }), white: mat(0xf3ece7, { roughness: .45 }), dark: mat(0x23161b, { roughness: .5, metalness: .4 }),
     glow: new T.MeshBasicMaterial({ color: NET.line }), HIGH: mat(NET.high, { emissive: NET.high, emissiveIntensity: .55, roughness: .45 }), MEDIUM: mat(NET.medium, { emissive: NET.medium, emissiveIntensity: .22, roughness: .5 }), LOW: mat(NET.low, { roughness: .55 }) };
   const put = (geo, m, x, y, z, to = world, cast = true) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; to.add(o); return o; };
   const floor = put(new T.CircleGeometry(60, 48), M.floor, 0, 0, 0, world, false); floor.rotation.x = -Math.PI / 2;
@@ -57,7 +59,7 @@ async function buildScene() {
   const city = new T.Group(); world.add(city);
   const tile = new T.RoundedBoxGeometry(1, 1, 1, 3, .06), block = new T.RoundedBoxGeometry(1, 1, 1, 2, .07), relay = new T.RoundedBoxGeometry(.34, .22, .34, 2, .05), rod = new T.CylinderGeometry(1, 1, 1, 8), hit = new T.CylinderGeometry(1, 1, 1, 12);
   hit.rotateY(.26);
-  let sharp = Math.min(1.25, devicePixelRatio || 1), pace = 1.5, shot = null, tall = false, places = [], pulses = [], stacks = [], risen = 1, yaw = 0, swing = 0, tilt = .72, aim = { yaw: 0, tilt: .72 }, W = 0, H = 0;
+  let sharp = Math.min(1.5, devicePixelRatio || 1, (+saved("sharp") || 9) + .25), pace = 1.5, shot = null, tall = false, places = [], pulses = [], stacks = [], risen = 1, yaw = 0, swing = 0, tilt = .72, aim = { yaw: 0, tilt: .72 }, W = 0, H = 0;
   function populate(groups, cuts, again) {
     city.traverse(x => { if (x.isInstancedMesh) x.dispose(); else if (x.isSprite || x.userData.own) x.material.dispose(); }); city.clear(); places = []; pulses = []; stacks = [];
     const level = v => v >= cuts[1] ? "HIGH" : v >= cuts[0] ? "MEDIUM" : "LOW", order = Object.keys(CONTRACT_NAME).flatMap(c => ["Fiber optic", "DSL", "No"].map(i => groups.find(g => g.contract === c && g.internet === i))).filter(Boolean);
@@ -95,7 +97,7 @@ async function buildScene() {
   return { canvas, populate,
     get growing() { return risen < 1; },
     /* Fewer pixels when this computer is too slow. The text stays sharp, because it is not part of the picture. */
-    ease() { if (sharp <= .7) return false; sharp = Math.max(.7, sharp - .25); renderer.setPixelRatio(sharp); renderer.setSize(W, H, false); return true; }, places: () => places,
+    ease() { if (sharp <= .7) return false; sharp = Math.max(.7, sharp - .25); saved("sharp", sharp); renderer.setPixelRatio(sharp); renderer.setSize(W, H, false); return true; }, places: () => places,
     size(w, ht) { const was = tall; W = w; H = ht; tall = w / ht < 1; renderer.setPixelRatio(sharp); renderer.setSize(w, ht, false); return was !== tall; },
     turn(dx, dy) { aim.yaw = Math.max(-1.1, Math.min(1.1, aim.yaw - dx * .005)); aim.tilt = Math.max(.32, Math.min(1.25, aim.tilt + dy * .004)); }, home() { aim = { yaw: 0, tilt: .72 }; },
     screen(p) { at.set(p.x, p.top + .45, p.z).project(camera); return { x: (at.x + 1) / 2 * W, y: (1 - at.y) / 2 * H }; },
@@ -126,6 +128,7 @@ function customerNetwork(getData, act, onReplay) {
   }
   function tick(t) {
     frame = 0; if (!shown || !seen || !box.isConnected || !S || !W) { last = 0; return; }
+    if (last && document.documentElement.classList.contains("intro-on")) { frame = requestAnimationFrame(tick); return; }  // The start page is still closing on top.
     const busy = S.growing || t < until || drag, gap = last ? t - last : 0;
     if (!busy && (gap && gap < 40 || t - moved < 160)) { frame = requestAnimationFrame(tick); return; }  // About 24 pictures a second is enough for the signals.
     if (alive && !busy && gap && t - moved > 400) { slow = Math.max(0, slow + (gap > 85 ? 1 : -1)); if (slow > 8) { slow = 0; if (!S.ease()) { alive = false; pause.textContent = "Play"; } } }  // Too slow here, so it rests.

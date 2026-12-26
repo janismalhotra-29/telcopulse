@@ -20,31 +20,33 @@ function shotAt(time) {
 
 function openIntro() {
   introSeen = true;
-  const stage = h("div", { class: "intro-stage" }), text = h("div", { class: "intro-text", "aria-live": "polite" }), tag = h("div", { class: "net-tag", hidden: true }), hint = h("p", { class: "intro-hint" }, "Scroll down");
+  const stage = h("div", { class: "intro-stage" }), text = h("div", { class: "intro-text", "aria-live": "polite" }), labels = h("div", { class: "intro-tags", "aria-hidden": "true" }), hint = h("span", {}, "Scroll down"), steps = h("div", { class: "intro-steps" });
   const enter = h("button", { class: "btn light", type: "button", onclick: () => finish() }, "Open the dashboard"), logo = h("div", { class: "logo intro-logo" }, bars(), h("span", {}, "TelcoPulse", h("small", {}, "Customer retention")));
-  const pin = h("div", { class: "intro-pin" }, stage, tag, logo, h("div", { class: "intro-words" }, text, enter, hint)), box = h("div", { class: "intro", role: "dialog", "aria-modal": "true", "aria-label": "Introduction to TelcoPulse", tabindex: 0 }, h("div", { class: "intro-track" }, pin));
+  const pin = h("div", { class: "intro-pin" }, stage, labels, logo, h("div", { class: "intro-words" }, text, enter, h("div", { class: "intro-scroll" }, h("i", { "aria-hidden": "true" }), hint), steps)), box = h("div", { class: "intro", role: "dialog", "aria-modal": "true", "aria-label": "Introduction to TelcoPulse", tabindex: 0 }, h("div", { class: "intro-track" }, pin));
   const rest = ["bar", "top", "main"].map(id => document.getElementById(id));
-  let S = null, time = 0, goal = 0, last = 0, frame = 0, clock = 0, now = -1, over = false, early = false, done = null, words = [], late = 0, W = 0, H = 0, refill = () => {}, auto = !calmMotion, rolled = 0, begun = 0;
+  let S = null, time = 0, goal = 0, last = 0, frame = 0, clock = 0, now = -1, over = false, early = false, done = null, words = [], late = 0, W = 0, H = 0, refill = () => {}, auto = !calmMotion, rolled = 0, begun = 0, tags = [], idle = !calmMotion, rough = 0;
   document.body.append(box); document.documentElement.classList.add("intro-on"); rest.forEach(e => { e.inert = true; }); box.focus({ preventScroll: true });
   const key = e => { if (e.key === "Escape") finish(); }, side = () => W > 1000 ? W * .38 : 0;
   const resize = () => { if (!S || over) return; W = pin.clientWidth; H = pin.clientHeight; if (S.size(W, H)) refill(); wake(); };
   function close() { if (over === "closed") return; over = "closed"; cancelAnimationFrame(frame); removeEventListener("keydown", key); removeEventListener("resize", resize); removeEventListener("popstate", close); box.remove(); document.documentElement.classList.remove("intro-on"); rest.forEach(e => { e.inert = false; }); done?.(false); done = null; }
-  function say(i) { if (i === now) return; now = i; hint.textContent = i === SCENES.length - 1 ? "Keep scrolling to go inside" : "Scroll down"; text.replaceChildren(h("h1", {}, words[i][0]), h("p", {}, words[i][1])); }
+  function say(i) { if (i === now) return; now = i; [...steps.children].forEach((b, k) => { b.setAttribute("aria-current", String(k === i)); b.classList.toggle("past", k < i); }); hint.textContent = i === SCENES.length - 1 ? "Keep scrolling to go inside" : "Scroll down"; text.replaceChildren(h("h1", {}, words[i][0]), h("p", {}, words[i][1])); }
   function paint(step) {
     S.film(shotAt(time)); S.draw(clock, step, side(), false); say(SCENES.findLastIndex(s => s <= time));
-    const p = time > 10.5 && S.places()[0]; tag.hidden = !p;
-    if (p) { const s = S.screen(p); tag.textContent = `${groupName(p.g)}: ${n0(p.g.at_risk)} at risk`; tag.style.transform = `translate(${Math.min(W - tag.offsetWidth / 2 - 8, Math.max(tag.offsetWidth / 2 + 8, s.x))}px,${s.y}px) translate(-50%,-100%)`; }
+    const show = Math.max(0, Math.min(1, (time - 10.5) / 1.2)); labels.style.opacity = show;
+    if (show) for (const { el, p, half } of tags) { const s = S.screen(p); el.style.transform = `translate(${Math.min(W - half, Math.max(side() ? side() + half - 40 : half, s.x))}px,${s.y}px) translate(-50%,-100%)`; }
   }
   function tick(t) {
     frame = 0; if (over) return;
-    const gap = last ? t - last : 0, step = Math.min(.05, gap / 1000); last = t; clock += step;
-    if (gap > 34) late++; else if (gap && late) late -= .5;
+    const gap = last ? t - last : 0, moving = auto || time !== goal || S.growing;
+    if (!moving && gap && gap < 40) { frame = requestAnimationFrame(tick); return; }  // At rest, about 24 pictures a second keep the lights and rings alive.
+    const step = Math.min(.05, gap / 1000); last = t; clock += Math.min(.1, gap / 1000);
+    if (!moving) { rough = Math.max(0, rough + (gap > 85 ? 1 : -1)); if (rough > 8) { rough = 0; if (!S.ease()) idle = false; } } else if (gap > 34) late++; else if (gap && late) late -= .5;
     if (late > 7) { late = 0; S.ease(); }
     if (auto && (begun += step) > 1.6) {  // The film scrolls the page for you, slowly at first.
       const end = (box.scrollHeight - box.clientHeight) * .88; rolled = Math.min(end, rolled + end / 15 * step * Math.min(1, (begun - 1.6) / 1.5)); box.scrollTop = rolled; if (rolled >= end) auto = false;
     }
     time += (goal - time) * (calmMotion ? 1 : Math.min(1, Math.max(.016, step) * 11)); if (Math.abs(goal - time) < .004) time = goal;
-    paint(step); if (auto || time !== goal || S.growing) frame = requestAnimationFrame(tick); else last = 0;
+    paint(step); if (idle || auto || time !== goal || S.growing) frame = requestAnimationFrame(tick); else last = 0;
   }
   function wake() { if (!frame && !over && S) frame = requestAnimationFrame(tick); }
   box.addEventListener("scroll", () => { const most = box.scrollHeight - box.clientHeight, y = box.scrollTop; if (most <= 0) return; goal = Math.min(LAST, y / (most * .88) * LAST); wake(); if (y >= most - 2) finish(); }, { passive: true });
@@ -69,10 +71,16 @@ function openIntro() {
         [`Every building is ${plural(N.per_block, "customer")}`, "They stand around the tower by contract and internet service. Taller means more likely to leave."],
         ["The red ones are at high risk", `Of ${n0(top.customers)} ${groupName(top).replace("Month", "month").replace(",", "")} customers, ${n0(top.at_risk)} may leave.`],
         [`${money(d.expected_loss)} a year is at stake`, `${n0(d.at_risk)} of ${plural(d.customers, "customer")} may leave. Go inside to see why, and what to offer them.`]];
+      steps.replaceChildren(...words.map((w, i) => h("button", { type: "button", "aria-label": `Part ${i + 1}: ${w[0]}`, onclick: () => { auto = false; box.scrollTo({ top: (box.scrollHeight - box.clientHeight) * .88 * (i === SCENES.length - 1 ? 1 : (SCENES[i] + (i ? 1.6 : 0)) / LAST), behavior: calmMotion ? "auto" : "smooth" }); } })));
       stage.append(S.canvas); S.canvas.onpointerdown = S.canvas.onpointermove = S.canvas.onpointerup = S.canvas.onpointerleave = null; S.canvas.style.cursor = ""; W = pin.clientWidth; H = pin.clientHeight; S.size(W, H);
-      refill = () => { S.film(shotAt(time)); S.populate(N.groups, d.cuts, !calmMotion && time < 4); };
+      refill = () => { S.film(shotAt(time)); S.populate(N.groups, d.cuts, !calmMotion && time < 4); tags = S.places().filter(p => p.g.at_risk).map(p => ({ p, el: h("span", {}, h("span", {}, groupName(p.g)), h("b", { class: tone(p.g) }, `${n0(p.g.at_risk)} at risk`)) })); labels.replaceChildren(...tags.map(t => t.el)); for (const t of tags) t.half = t.el.offsetWidth / 2 + 6; };
       refill(); paint(.001); box.classList.add("ready"); wake();
       return new Promise(r => { done = r; if (early) finish(); });
     },
-    leave() { if (calmMotion) return close(); box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, easing: "ease-out", fill: "forwards" }).onfinish = close; setTimeout(close, 700); } };
+    /* The full screen shrinks onto the city in the dashboard. Only a finished picture moves, so it costs almost nothing. */
+    leave() {
+      const r = document.querySelector(".net-view")?.getBoundingClientRect(); if (calmMotion || !r?.width) return close();
+      box.classList.add("leaving"); const k = Math.max(r.width / innerWidth, r.height / innerHeight), to = `translate(${r.left + r.width / 2 - innerWidth / 2}px,${r.top + r.height / 2 - innerHeight / 2}px) scale(${k})`;
+      box.animate([{ transform: "none", opacity: 1, borderRadius: "0px" }, { transform: to, opacity: 1, borderRadius: "26px", offset: .72 }, { transform: to, opacity: 0, borderRadius: "26px" }], { duration: 850, easing: "cubic-bezier(.6,0,.2,1)", fill: "forwards" }).onfinish = close; setTimeout(close, 1500);
+    } };
 }

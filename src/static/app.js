@@ -302,7 +302,7 @@ async function customersPage() {
     h("div", { class: "sheet", style: "margin-top:22px" }, h("div", { class: "tools", style: "margin-top:0" },
       h("div", { class: "find field" }, field("Find a customer", h("input", { type: "search", value: state.search, placeholder: "Name, ID or phone", oninput: e => { clearTimeout(typing); typing = setTimeout(() => set("search")(e), 250); } }))),
       field("Risk", select("level", [["at_risk", "High and medium"], ["high", "High only"], ["medium", "Medium only"], ["low", "Low only"], ["all", "Everyone"]], state.level, set("level"))),
-      field("Show", select("show", [["any", "Any"], ["new", "Not approved yet"], ["to_call", "Approved, to call"], ["approved", "All approved"], ["moved_up", "Newly at risk since last list"]], state.show, set("show"))),
+      field("Show", select("show", [["any", "Any"], ["new", "Not approved yet"], ["to_call", "Approved, to call"], ["approved", "All approved"], ["moved_up", "Newly at risk since last list"], ["held", "Left out for a test"]], state.show, set("show"))),
       field("Sort by", select("sort", [["loss", "Most money at stake"], ["risk", "Highest risk"], ["bill", "Biggest bill"], ["newest", "Newest customers"]], state.sort, set("sort")))),
     body), foot);
 }
@@ -318,7 +318,7 @@ async function resultsPage() {
     h("p", { class: "lead", style: "margin-top:12px" }, r.known ? `They pay ${money(c.stayed.yearly)} a year. Their offers cost up to ${money(c.stayed.cost)} a year. Some may have stayed without an offer.` : "After each call, mark whether the customer stayed or left."),
     h("div", { class: "cards two", style: "margin-top:24px" }, chartCard("Where the offers stand", null, 210, () => ({ type: "bar", data: { labels: Object.values(STATUS), datasets: [{ label: "Offers", data: Object.keys(STATUS).map(k => c[k].offers), backgroundColor: [C.c2, C.c3, RISK.LOW, RISK.HIGH], borderRadius: 4, maxBarThickness: 34 }] }, options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } } })),
       chartCard("Yearly bills by outcome", null, 210, () => ({ type: "doughnut", data: { labels: ["Waiting", "Stayed", "Left"], datasets: [{ data: [c.to_call.yearly + c.called.yearly, c.stayed.yearly, c.left.yearly], backgroundColor: [C.c2, RISK.LOW, RISK.HIGH], borderWidth: 2 }] }, options: { cutout: "66%", plugins: { legend: { position: "right" }, tooltip: { callbacks: { label: x => ` ${x.label}: ${money(x.parsed)}` } } } } }))),
-    whatWorks(r),
+    controlGroup(r.experiment), whatWorks(r),
     h("div", { class: "stats" }, Object.keys(STATUS).map(k => h("div", {}, h("span", { class: "muted" }, STATUS[k]), h("strong", { class: "num" }, n0(c[k].offers))))),
     h("section", { class: "stack sheet" }, h("h2", {}, "Offers"), h("ul", { class: "list" }, list.offers.map(o => h("li", {},
       h("div", {}, h("p", {}, h("strong", {}, o.name || o.customer_id)), o.phone && h("a", { href: "tel:" + o.phone.replace(/[^\d+]/g, "") }, o.phone), h("p", { class: "muted small" }, `Risk was ${pct(o.risk_before)}`)),

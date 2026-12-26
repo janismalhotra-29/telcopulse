@@ -40,7 +40,7 @@ def forget():
         _cache.clear()
 
 
-def dashboard(batch_id, chosen):
+def dashboard(batch_id, chosen, left_out=()):
     """Totals for the chosen customers. Each graph ignores its own filter, so its other bars stay clickable."""
     df = _table(batch_id)
     masks = {k: (df[k] == v if v else pd.Series(True, index=df.index)) for k, v in chosen.items()}
@@ -76,7 +76,7 @@ def dashboard(batch_id, chosen):
         "reasons": [{"name": k, "customers": int(v)} for k, v in reasons.items()],
         "spread": [int(c) for c in counts],
         "map": [[r.customer_id, r.monthly, round(r.prob * 100, 1), r.level] for r in dots.itertuples()],
-        "top_ids": risky.sort_values("expected_loss", ascending=False)["customer_id"].head(6).tolist(),
+        "top_ids": risky[~risky["customer_id"].isin(left_out)].sort_values("expected_loss", ascending=False)["customer_id"].head(6).tolist(),
     }
 
 

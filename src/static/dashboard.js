@@ -344,6 +344,12 @@ async function plannerPage() {
     slider("Customers who say yes", "accept", 1, 100, 1, 30, v => v + "%", later),
     slider("Cost of one call", "call_cost", 0, 30 * rate, rate, 2 * rate, v => money(v), later),
     h("p", { class: "muted small" }, "How many say yes is your own guess to start with. Your Results page shows the real figure later."));
+  const test = h("input", { type: "checkbox", onchange: () => label() });
+  function label() {
+    const few = p.calls < 10, held = test.checked && !few ? Math.max(1, Math.round(p.calls * .2)) : 0;
+    test.disabled = few; delete go1.dataset.sure;
+    go1.textContent = held ? `Approve ${n0(p.calls - held)} offers, leave out ${n0(held)}` : `Approve all ${n0(p.calls)} offers`;
+  }
   async function run() {
     const mine = ++turn, f = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, +v]));
     body = { calls: f.calls, budget: f.budget, acceptance_rate: f.accept / 100, call_cost: f.call_cost };
@@ -356,19 +362,19 @@ async function plannerPage() {
     if (curve.chart) { curve.chart.data.datasets.slice(0, 3).forEach((s, j) => s.data = r.curves.calls.map((c, n) => ({ x: c, y: r.curves[["planner", "biggest_bills", "random"][j]][n] }))); curve.chart.data.datasets[3].data = r.calls ? [{ x: r.calls, y: r.expected_value }] : []; curve.chart.update(); }
     said.textContent = !r.calls ? "" : r.calls < body.calls && r.offer_spend > body.budget * .97 ? "Your budget runs out before your calls do." : r.calls < body.calls ? "Calling more people would cost more than it brings in." : base > 0 && r.expected_value > base ? `That is ${(r.expected_value / base).toFixed(1)} times what the same number of random calls would bring.` : "";
     offers.replaceChildren(...r.offers.map(o => h("div", { class: "row between", style: "flex-wrap:nowrap" }, h("span", {}, o.name), h("strong", {}, n0(o.customers)))));
-    go1.hidden = !r.calls; go1.textContent = `Approve all ${n0(r.calls)} offers`; delete go1.dataset.sure;
+    go1.hidden = !r.calls; label();
     list.replaceChildren(r.first.length ? table(["Customer", "Risk", "Monthly bill", "Offer"], r.first.map(c => [h("button", { class: "cid", onclick: () => openCustomer(c, run) }, who(c)), risk(c.level, c.prob), money(c.monthly, true), c.offers[0].title])) : h("p", { class: "muted" }, "Try more calls or a bigger budget."));
   }
   go1.addEventListener("click", async () => {
-    if (!go1.dataset.sure) { go1.dataset.sure = 1; go1.textContent = `Yes, approve ${n0(p.calls)} offers`; return; }
-    try { const r = await working(go1, "Approving", () => api("/api/plan/approve", { method: "POST", body })); toast(`${plural(r.approved, "offer")} approved and ready to call`); refreshWaiting(); go("/customers?level=all&show=to_call"); } catch (e) { toast(e.message); }
+    if (!go1.dataset.sure) { go1.dataset.sure = 1; go1.textContent = go1.textContent.replace(/^Approve( all)?/, "Yes, approve"); return; }
+    try { const r = await working(go1, "Approving", () => api("/api/plan/approve", { method: "POST", body: { ...body, control_group: test.checked && !test.disabled } })); toast(`${plural(r.approved, "offer")} approved${r.held_back ? `, ${n0(r.held_back)} left out to compare` : " and ready to call"}`); refreshWaiting(); go("/customers?level=all&show=to_call"); } catch (e) { toast(e.message); }
   });
   waitingMounts.push(run);
   const line = (label, color, dash) => ({ label, data: [], showLine: true, borderColor: color, backgroundColor: color, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 4, borderDash: dash || [] });
   return h("div", {}, head, h("p", { class: "lead", style: "margin:6px 0 20px" }, "Tell the planner what your team can do. It finds the customers and offers that bring back the most."), cards,
     h("div", { class: "cards" }, h("div", { class: "card w4" }, h("h2", { style: "margin-bottom:16px" }, "Your limits"), form),
       chartCard("Why this list and not another?", "Expected value by number of calls, before the budget limit.", 330, () => ({ type: "scatter", data: { datasets: [line("Planner", C.c1), line("Biggest bills first", C.c2), line("Random", C.c3, [6, 4]), { label: "Your plan", data: [], backgroundColor: C.ink, pointRadius: 8, pointHoverRadius: 10 }] }, options: { interaction: { mode: "nearest", axis: "x", intersect: false }, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: x => ` ${x.dataset.label}: ${money(x.parsed.y)} from ${n0(x.parsed.x)} calls` } } }, scales: { x: { beginAtZero: true, title: { display: true, text: "Calls made" }, grid: { display: false } }, y: { ticks: { callback: short } } } } }), { ref: curve, size: "w8", below: said, noTable: true })),
-    h("div", { class: "cards" }, h("div", { class: "card w8" }, h("div", { class: "card-head" }, h("h2", {}, "First on the list")), list), h("div", { class: "card w4 stack" }, h("h2", {}, "Offers in this plan"), offers, go1, h("p", { class: "muted small" }, "This adds them to your call list. It does not contact anyone."))));
+    h("div", { class: "cards" }, h("div", { class: "card w8" }, h("div", { class: "card-head" }, h("h2", {}, "First on the list")), list), h("div", { class: "card w4 stack" }, h("h2", {}, "Offers in this plan"), offers, h("label", { class: "tick" }, test, h("span", {}, h("strong", {}, "Check if the offers really work"), h("span", { class: "muted small" }, "Leaves out 1 in 5 of these customers at random. Your next list shows whether more of the called customers stayed."))), go1, h("p", { class: "muted small" }, "This adds them to your call list. It does not contact anyone."))));
 }
 
 /* ---------- Call script ---------- */

@@ -107,3 +107,15 @@ function whatWorks(r) {
       table(["Offer", "Stayed", "Left", "Share who stayed"], r.by_offer.map(o => [o.name, n0(o.stayed), n0(o.left), pct(o.stay_rate)]))),
     h("div", { class: "card" }, h("h2", {}, "Why customers left"), r.left_reasons.length ? table(["Main reason", "Customers"], r.left_reasons.map(x => [x.name, n0(x.customers)])) : h("p", { class: "sub" }, "Choose a reason when you mark a customer as leaving in the call queue.")));
 }
+
+/* ---------- Control group (Results page) ---------- */
+function controlGroup(x) {
+  const f = x.finished, one = v => (v * 100).toFixed(1) + "%", points = v => `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}`;
+  const say = { works: ["Yes, they do", "Luck alone is unlikely to explain this."], unsure: ["Not sure yet", "This difference could be luck. Run more campaigns with a control group to find out."], harms: ["No, they may be doing harm", "Fewer called customers stayed. Change the offers or the calls before the next campaign."] };
+  const row = (name, rate, k, n, color) => h("div", { class: "group" }, h("div", { class: "row between" }, h("strong", {}, name), h("strong", { class: "num" }, one(rate))), h("div", { class: "track" }, h("i", { style: `width:${rate * 100}%;background:${color}` })), h("span", { class: "muted small" }, `${n0(k)} of ${n0(n)} are still customers`));
+  return h("section", { class: "card stack test", style: "--gap:18px" }, h("h2", {}, f ? `Do the offers really work? ${say[f.verdict][0]}` : "Do the offers really work?"),
+    f && [h("div", { class: "groups" }, row("Called", f.called_rate, f.called_stayed, f.called, C.c1), row("Left out", f.held_rate, f.held_stayed, f.held, C.c2)),
+      h("p", {}, `Difference: ${points(f.difference)} points. The true difference is probably between ${points(f.low)} and ${points(f.high)}. ${say[f.verdict][1]}`), f.verdict === "works" && h("p", {}, `That is about ${plural(f.extra_kept, "customer")} who stayed because of the campaign.`)],
+    x.running.map(t => h("div", { class: "row between" }, h("p", {}, `Test from ${when(t.created_at)}: ${n0(t.called)} to call and ${n0(t.held)} left out. Upload your next customer list to see the result.`), confirmButton("End this test", "Press again to end it", async () => { try { await api(`/api/experiments/${t.id}`, { method: "DELETE" }); toast("Test ended. Those customers can be called again."); } catch (e) { toast(e.message); } render(); }))),
+    !f && !x.running.length && h("p", { class: "sub" }, "Some customers stay without any offer. To measure what your offers change, tick ", h("strong", {}, "Check if the offers really work"), " in the ", h("a", { href: "/planner" }, "campaign planner"), "."));
+}

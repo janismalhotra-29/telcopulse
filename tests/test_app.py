@@ -235,7 +235,7 @@ def test_plan_respects_the_limits_and_can_be_approved(loaded):
     p = loaded.post("/api/plan", json=body).json()
     assert 0 < p["calls"] <= 40 and p["offer_spend"] <= 800 and p["expected_value"] > 0
     assert sum(o["customers"] for o in p["offers"]) == p["calls"]
-    assert loaded.post("/api/plan/approve", json=body).json() == {"approved": p["calls"], "skipped": 0}
+    assert loaded.post("/api/plan/approve", json=body).json() == {"approved": p["calls"], "skipped": 0, "held_back": 0}
     after = loaded.post("/api/plan", json=body).json()
     assert after["candidates"] == p["candidates"] - p["calls"]
 

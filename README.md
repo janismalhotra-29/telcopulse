@@ -27,6 +27,7 @@ Measured once on 1,409 customers from a public IBM sample dataset that the model
 - **Recommends** an offer by asking the model how each change of plan would move the risk.
 - **Plans a campaign.** It picks the customers worth the most under a call limit and a budget, which is a knapsack problem solved with Lagrangian relaxation.
 - **Runs the calls** from a queue with a script, notes, call-back days and undo, then reports which offers worked.
+- **Tests whether the offers work.** It can leave out one in five customers at random as a control group, then compares who stayed in each group, with a 95% confidence range.
 - **Watches itself.** It checks new data for drift, compares a retrained model with the current one, and only replaces it if the new one is better.
 
 | Call queue | Model performance |
@@ -55,12 +56,13 @@ flowchart LR
 | Model | LightGBM, scikit-learn, XGBoost, SHAP, MLflow |
 | Backend | Python, FastAPI, SQLite, pandas |
 | Interface | HTML, CSS, JavaScript, Chart.js |
-| Quality and delivery | pytest (142 tests), GitHub Actions, Docker |
+| Quality and delivery | pytest (148 tests), GitHub Actions, Docker |
 
 ## Engineering decisions
 
 - **An honest test.** Models and cut-offs were chosen with 5-fold cross-validation on 5,634 customers. The other 1,409 were used once, at the end.
 - **A model that makes sense.** Monotonic constraints stop it from saying that a higher bill lowers the risk.
+- **No credit for luck.** A campaign only counts as working when the confidence range is above zero. A test simulates 2,000 campaigns with a useless offer to check that false successes stay rare.
 - **Fairness checked, not assumed.** Gender, age and family details are not inputs. Even so, 40% of people aged 65 and over who stayed were flagged by mistake, against 20% of younger people. The app shows this.
 - **Safe by default.** Hashed passwords, roles, hashed API keys, a strict content security policy, and protection against formulas hidden in exported files.
 - **Customer data can be controlled.** Admins can download a full backup or erase one person completely.
@@ -85,7 +87,7 @@ The [guide](docs/GUIDE.md) covers the file format, API, training, hosting and co
 
 ## Limits
 
-The data is the public [IBM Telco Customer Churn](https://github.com/IBM/telco-customer-churn-on-icp4d) dataset: 7,043 customers and no dates. IBM made it as a sample about a fictional company, so results on real customers will differ. Offer effects are patterns in past customers, not proof that an offer makes someone stay. A company should train on its own customers and test offers with a control group.
+The data is the public [IBM Telco Customer Churn](https://github.com/IBM/telco-customer-churn-on-icp4d) dataset: 7,043 customers and no dates. IBM made it as a sample about a fictional company, so results on real customers will differ. Offer effects are patterns in past customers, not proof that an offer makes someone stay. A company should train on its own customers and use the control group before trusting an offer.
 
 ## Project information
 

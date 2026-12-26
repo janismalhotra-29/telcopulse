@@ -95,6 +95,8 @@ The first three are nearly tied. LightGBM is ahead by a very small margin.
 - Reasons come from SHAP values, turned into plain sentences.
 - Each offer is priced by asking the model for the risk after the change. This is a pattern in past customers, not proof that the offer causes them to stay.
 
+**Control group.** Tick "Check if the offers really work" in the campaign planner. One in five of the chosen customers is left out at random and can't be approved while the test runs. The first later list that holds at least half of these customers settles it: anyone in the list stayed, anyone missing left. Customers keep the group they were given, even if nobody reached them. The Results page shows the difference with a 95% range (Newcombe's method for two proportions). It needs customer IDs and a plan of at least 10. Small campaigns usually say "Not sure yet", so run several.
+
 **Campaign planner.** Each offer has an expected value: the income kept because the risk falls, minus the cost of the offer, times the share of customers who say yes, minus the cost of the call. Choosing the best customers under a call limit and a budget is a knapsack problem. The planner puts a price on the budget and searches for the price at which the best customers just fit (Lagrangian relaxation), then fills any budget left. Tests compare it with trying every possible choice on small cases.
 
 **Fairness check.** The model does not use gender, age or family details, but results can still differ. On the held-back customers, 40% of people aged 65 and over who stayed were flagged by mistake, against 20% of younger people. Older customers in this dataset also leave more often (44% against 23%). A mistake here means an extra call or offer, not a refusal.
@@ -111,6 +113,7 @@ erDiagram
   batches ||--|| batch_stats : "totals, kept"
   batches ||--o{ scores : "risk in the last two lists"
   offers ||--o{ offer_events : "calls and notes"
+  experiments ||--o{ experiment_members : "called or left out"
   users ||--o{ sessions : "signed in"
   customers { text customer_id  real prob  text level  json reasons  json offers }
   offers { text customer_id  text status  int attempts  text call_back_on  text left_reason }
@@ -130,7 +133,7 @@ python -m src.train                       # train again and rebuild the sample f
 python -m src.benchmark                   # compare the algorithms only
 python -m src.drift --data list.csv       # compare a file with the training customers
 python -m src.retrain --data labelled.csv # train on new data, keep it only if better
-pytest tests/                             # 142 tests, using a temporary database
+pytest tests/                             # 148 tests, using a temporary database
 mlflow ui --backend-store-uri sqlite:///mlflow.db
 ```
 
@@ -186,6 +189,7 @@ docker run -p 8000:8000 -v telcopulse-data:/app/store -e TELCOPULSE_LOGIN=on -e 
 | `src/pipeline.py`, `train.py`, `benchmark.py`, `retrain.py` | Building the model |
 | `src/planner.py` | Chooses who to call within the limits |
 | `src/calls.py` | Call queue, history and offer results |
+| `src/experiment.py` | Control group: random split, outcome and confidence range |
 | `src/insights.py` | Numbers behind the dashboard graphs |
 | `src/drift.py` | Compares new customers with the training customers (PSI and KS test) |
 | `src/demo.py` | Public demo: a private copy of the sample data for each visitor |

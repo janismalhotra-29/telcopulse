@@ -12,6 +12,8 @@ Use these to try every part of TelcoPulse. Upload them with **Upload customers**
 | 6 | `6_wrong_file.csv` | Upload it | The app asks which column is which and does not guess. Nothing is saved |
 | 7 | `7_training_file.csv` | Settings, Training, Choose a training file | A new model is trained on 1,500 customers. The current one should stay, because it scores better |
 
+**Control group:** upload file 1, open **Campaign planner**, move the calls slider to 200, tick **Check if the offers really work** and approve. Then upload file 2 and open **Results**. The groups are random, so your numbers will differ from other people's. The usual answer is "Not sure yet", because nobody was really called.
+
 To try the calls, upload file 2 again, approve a few offers on the dashboard and open **Call queue**.
 
 File 7 also adds a line to `data/training_history.json` and a run to `mlflow.db`. To undo that: `git checkout data/training_history.json mlflow.db`.

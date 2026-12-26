@@ -16,7 +16,7 @@ from src import config, store
 
 COOKIE = "telcopulse_demo"
 MAX_VISITORS = 60  # Each copy is about 2.5 MB. The visitor who has been away longest is removed first.
-ALLOWED = re.compile(r"/predict|/api/(what-if|roi-simulation|plan|plan/approve|offers|offers/\d+|offers/\d+/calls|offers/\d+/calls/\d+)")
+ALLOWED = re.compile(r"/predict|/api/(what-if|roi-simulation|plan|plan/approve|offers|offers/\d+|offers/\d+/calls|offers/\d+/calls/\d+|experiments/\d+)")
 _folder = tempfile.mkdtemp(prefix="telcopulse-demo-")
 _visitors, _lock = {}, threading.Lock()
 

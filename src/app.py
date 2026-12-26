@@ -7,6 +7,7 @@ import io
 import json
 import logging
 import os
+import re
 import sqlite3
 import tempfile
 import threading
@@ -22,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
-from src import auth, calls, config, demo, insights, service, store
+from src import auth, calls, config, demo, experiment, insights, service, store
 from src.drift import detect_drift
 from src.explain import global_importance
 from src.ingest import FIELDS, FileProblem, NeedsMapping, prepare, read_table, scale_free
@@ -258,7 +259,7 @@ def overview(_user=Depends(auth.staff)):
         for r in con.execute("SELECT level, COUNT(*) n, SUM(yearly) y, SUM(expected_loss) e FROM customers WHERE batch_id=? GROUP BY level", (b["id"],)):
             levels[r["level"]] = {"customers": r["n"], "yearly": round(r["y"], 2), "expected_loss": round(r["e"], 2)}
         top = con.execute("SELECT * FROM customers c WHERE batch_id=? AND level<>'LOW' AND NOT EXISTS "
-                          "(SELECT 1 FROM offers o WHERE o.customer_id=c.customer_id) ORDER BY expected_loss DESC LIMIT 5", (b["id"],)).fetchall()
+                          f"(SELECT 1 FROM offers o WHERE o.customer_id=c.customer_id) AND NOT {experiment.HELD} ORDER BY expected_loss DESC LIMIT 5", (b["id"],)).fetchall()
         waiting = con.execute("SELECT COUNT(*) FROM offers WHERE status='to_call'").fetchone()[0]
     drift = json.loads(b["drift"])
     return {"has_data": True, "filename": b["filename"], "uploaded_at": b["created_at"], "uploaded_by": b["created_by"],
@@ -278,7 +279,7 @@ def dashboard(level: Literal["", "HIGH", "MEDIUM", "LOW"] = "", contract: str = 
         b = store.latest_batch(con)
         if not b:
             return {"has_data": False}
-        d = insights.dashboard(b["id"], chosen)
+        d = insights.dashboard(b["id"], chosen, experiment.held_now(con))
         ids = d.pop("top_ids")
         rows = {r["customer_id"]: r for r in con.execute(
             f"SELECT * FROM customers WHERE batch_id=? AND customer_id IN ({','.join('?' * len(ids))})", [b["id"], *ids])}
@@ -328,7 +329,9 @@ def customer_filter(level, search, show, previous=None):
         args += [like] * 3
     has = "EXISTS (SELECT 1 FROM offers o WHERE o.customer_id=c.customer_id{})"
     if show == "new":
-        where.append("NOT " + has.format(""))
+        where.append("NOT " + has.format("") + " AND NOT " + experiment.HELD)
+    elif show == "held":
+        where.append(experiment.HELD)
     elif show == "to_call":
         where.append(has.format(" AND o.status='to_call'"))
     elif show == "approved":
@@ -340,7 +343,7 @@ def customer_filter(level, search, show, previous=None):
 
 
 Level = Literal["at_risk", "high", "medium", "low", "all"]
-Show = Literal["any", "new", "to_call", "approved", "moved_up"]
+Show = Literal["any", "new", "to_call", "approved", "moved_up", "held"]
 
 
 @app.get("/api/customers", include_in_schema=False)
@@ -426,6 +429,11 @@ def approve(body: Approval, user=Depends(auth.staff)):
 def approve_offers(con, ids, offer_key, username):
     """Put customers on the call list. Anyone unknown, or with an open offer already, is skipped."""
     approved, skipped, t = 0, 0, store.now()
+    held = experiment.held_now(con)
+    if len(ids) == 1 and ids[0] in held:
+        raise HTTPException(409, "This customer is in a control group, so don't call them until your next list. To change this, end the test on the Results page.")
+    skipped += sum(i in held for i in ids)
+    ids = [i for i in ids if i not in held]
     b = store.latest_batch(con)
     for cid in dict.fromkeys(ids):
         r = b and con.execute("SELECT * FROM customers WHERE batch_id=? AND customer_id=?", (b["id"], cid)).fetchone()
@@ -459,7 +467,7 @@ def make_plan(con, body):
     b = store.latest_batch(con)
     if not b:
         raise HTTPException(404, "Upload a customer list first.")
-    busy = {r[0] for r in con.execute("SELECT customer_id FROM offers")}
+    busy = {r[0] for r in con.execute("SELECT customer_id FROM offers")} | experiment.held_now(con)
     return b, insights.plan(b["id"], busy, body.calls, body.budget, body.acceptance_rate, body.call_cost)
 
 
@@ -473,12 +481,32 @@ def plan(body: Plan, _user=Depends(auth.staff)):
     return {**p, "first": [customer_view(rows[i], {}) for i in ids]}
 
 
+class ApprovedPlan(Plan):
+    control_group: bool = Field(False, description="Leave out one in five at random, to measure what the offers change")
+
+
 @app.post("/api/plan/approve", include_in_schema=False)
-def approve_plan(body: Plan, user=Depends(auth.staff)):
+def approve_plan(body: ApprovedPlan, user=Depends(auth.staff)):
     with db() as con:
-        _, p = make_plan(con, body)
-        approved, skipped = approve_offers(con, p["ids"], None, user["username"])
-    return {"approved": approved, "skipped": skipped}
+        b, p = make_plan(con, body)
+        ids, held = p["ids"], ()
+        if body.control_group:
+            if len(ids) < experiment.SMALLEST:
+                raise HTTPException(422, f"A control group needs at least {experiment.SMALLEST} customers in the plan.")
+            if any(re.fullmatch(r"Row \d+", i) for i in ids):
+                raise HTTPException(422, "A control group needs customer IDs, so your next list can show who stayed. Add an ID column and upload again.")
+            ids, held = experiment.start(con, b["id"], ids, user["username"])
+        approved, skipped = approve_offers(con, ids, None, user["username"])
+    return {"approved": approved, "skipped": skipped, "held_back": len(held)}
+
+
+@app.delete("/api/experiments/{test_id}", include_in_schema=False)
+def end_test(test_id: int, _user=Depends(auth.staff)):
+    """Stop a running test, so the customers who were left out can be called."""
+    with db() as con:
+        if not con.execute("DELETE FROM experiments WHERE id=? AND settled_at IS NULL", (test_id,)).rowcount:
+            raise HTTPException(409, "This test has already finished.")
+    return {"ok": True}
 
 
 @app.patch("/api/offers/{offer_id}", include_in_schema=False)
@@ -581,7 +609,7 @@ def results(_user=Depends(auth.staff)):
     with db() as con:
         for r in con.execute("SELECT status, COUNT(*) n, SUM(yearly) y, SUM(yearly_cost) c FROM offers GROUP BY status"):
             counts[r["status"]] = {"offers": r["n"], "yearly": round(r["y"], 2), "cost": round(r["c"], 2)}
-        works = calls.what_works(con)
+        works = {**calls.what_works(con), "experiment": experiment.results(con)}
     total = sum(v["offers"] for v in counts.values())
     known = counts["stayed"]["offers"] + counts["left"]["offers"]
     return {"total": total, "counts": counts, "known": known, **works,

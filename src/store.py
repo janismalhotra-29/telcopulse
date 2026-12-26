@@ -31,6 +31,10 @@ CREATE INDEX IF NOT EXISTS events_customer ON offer_events(customer_id);
 CREATE INDEX IF NOT EXISTS events_offer ON offer_events(offer_id);
 CREATE TABLE IF NOT EXISTS scores(batch_id INTEGER NOT NULL REFERENCES batches(id) ON DELETE CASCADE, customer_id TEXT NOT NULL,
   prob REAL, level TEXT, yearly REAL, PRIMARY KEY(batch_id, customer_id));
+CREATE TABLE IF NOT EXISTS experiments(id INTEGER PRIMARY KEY, batch_id INTEGER NOT NULL, created_at TEXT NOT NULL, created_by TEXT, settled_at TEXT, settled_file TEXT);
+CREATE TABLE IF NOT EXISTS experiment_members(experiment_id INTEGER NOT NULL REFERENCES experiments(id) ON DELETE CASCADE, customer_id TEXT NOT NULL,
+  held INTEGER NOT NULL, stayed INTEGER, PRIMARY KEY(experiment_id, customer_id));
+CREATE INDEX IF NOT EXISTS members_customer ON experiment_members(customer_id);
 """
 # Columns added after the first version. They are added to databases that already exist.
 NEW_COLUMNS = {"attempts": "INTEGER NOT NULL DEFAULT 0", "call_back_on": "TEXT", "left_reason": "TEXT"}
@@ -119,7 +123,7 @@ def delete_customer(customer_id):
     with db() as con:
         con.execute("PRAGMA secure_delete=ON")  # Overwrite the old bytes instead of only marking them as free.
         found = sum(con.execute(f"DELETE FROM {t} WHERE customer_id=?", (customer_id,)).rowcount
-                    for t in ("offer_events", "offers", "scores", "customers"))
+                    for t in ("offer_events", "offers", "scores", "experiment_members", "customers"))
         con.execute("DELETE FROM batches WHERE id=(SELECT MAX(id) FROM batches) AND NOT EXISTS (SELECT 1 FROM customers WHERE batch_id=batches.id)")
     return found > 0
 
@@ -129,6 +133,7 @@ def latest_batch(con):
 
 
 def save_batch(filename, user, rows_in_file, notes, drift, records):
+    from src import experiment
     with db() as con:
         bid = con.execute("INSERT INTO batches(filename,created_at,created_by,rows_in_file,notes,drift) VALUES(?,?,?,?,?,?)",
                           (filename, now(), user, rows_in_file, json.dumps(notes), json.dumps(drift))).lastrowid
@@ -139,6 +144,7 @@ def save_batch(filename, user, rows_in_file, notes, drift, records):
         con.execute(STATS)
         con.execute(SCORES, (config.SAMPLE_NAME,))
         con.execute("DELETE FROM scores WHERE batch_id NOT IN (SELECT DISTINCT batch_id FROM scores ORDER BY batch_id DESC LIMIT 2)")
+        experiment.settle(con, bid, filename)
         # Only the newest file is shown. Older customer details are removed, approved offers are kept.
         con.execute("DELETE FROM customers WHERE batch_id<>?", (bid,))
     return bid

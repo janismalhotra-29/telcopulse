@@ -114,9 +114,11 @@ async function buildScene() {
 /* The scene in its own panel, with the customer groups listed beside it. It is only redrawn when something changes. */
 function customerNetwork(getData, act, onReplay) {
   const view = h("div", { class: "net-view" }), tag = h("div", { class: "net-tag", hidden: true }), list = h("ul", { class: "net-list" }), note = h("p", { class: "net-note" });
-  const reset = h("button", { class: "link", type: "button", hidden: true, onclick: () => { S.home(); reset.hidden = true; wake(); } }, "Reset view"), replay = h("button", { class: "link", type: "button", onclick: onReplay }, "Watch the intro");
-  const box = h("div", { class: "net" }, view, h("div", { class: "net-side" }, h("h2", {}, "Customer groups"), list, h("div", { class: "net-foot" }, note, h("div", { class: "row" }, replay, reset))));
-  let S = null, shown = false, seen = true, frame = 0, last = 0, until = 0, drag = null, over = null, picked = null, W = 0, H = 0;
+  const reset = h("button", { class: "link", type: "button", hidden: true, onclick: () => { S.home(); reset.hidden = true; wake(); } }, "Reset view"), replay = h("button", { class: "link", type: "button", onclick: onReplay }, "Watch the intro"), pause = h("button", { class: "link", type: "button", onclick: () => { alive = !alive; pause.textContent = alive ? "Pause" : "Play"; wake(60); } }, "Pause");
+  const box = h("div", { class: "net" }, view, h("div", { class: "net-side" }, h("h2", {}, "Customer groups"), list, h("div", { class: "net-foot" }, note, h("div", { class: "row" }, replay, !calmMotion && pause, reset))));
+  let S = null, shown = false, seen = true, frame = 0, last = 0, until = 0, drag = null, over = null, picked = null, W = 0, H = 0, alive = !calmMotion, clock = 0, slow = 0, moved = 0;
+  // Never draw while the page is being scrolled, so scrolling stays smooth.
+  addEventListener("scroll", () => { moved = performance.now(); }, { passive: true });
   const same = (a, b) => a && b && a.contract === b.contract && a.internet === b.internet;
   function label() {
     const g = over || picked || S.places()[0]?.g, p = S.places().find(q => q.g === g); S.mark(g); tag.hidden = !p; if (!p) return;
@@ -124,9 +126,12 @@ function customerNetwork(getData, act, onReplay) {
   }
   function tick(t) {
     frame = 0; if (!shown || !seen || !box.isConnected || !S || !W) { last = 0; return; }
-    const step = Math.min(.05, last ? (t - last) / 1000 : 0); last = t;
-    S.draw(0, step, 0, false); label();
-    if (S.growing || t < until || drag) frame = requestAnimationFrame(tick); else last = 0;
+    const busy = S.growing || t < until || drag, gap = last ? t - last : 0;
+    if (!busy && (gap && gap < 40 || t - moved < 160)) { frame = requestAnimationFrame(tick); return; }  // About 24 pictures a second is enough for the signals.
+    if (alive && !busy && gap && t - moved > 400) { slow = Math.max(0, slow + (gap > 85 ? 1 : -1)); if (slow > 8) { slow = 0; if (!S.ease()) { alive = false; pause.textContent = "Play"; } } }  // Too slow here, so it rests.
+    const step = Math.min(.05, gap / 1000); last = t; if (alive) clock += Math.min(.1, gap / 1000);
+    S.draw(clock, step, 0, false); label();
+    if (busy || alive) frame = requestAnimationFrame(tick); else last = 0;
   }
   function wake(ms = 900) { until = performance.now() + ms; if (!frame) frame = requestAnimationFrame(tick); }
   const light = g => { if (over === g) return; over = g; for (const li of list.children) li.firstChild.classList.toggle("lit", li.g === g); wake(60); };

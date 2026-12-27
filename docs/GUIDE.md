@@ -137,7 +137,7 @@ python -m src.train                       # train again and rebuild the sample f
 python -m src.benchmark                   # compare the algorithms only
 python -m src.drift --data list.csv       # compare a file with the training customers
 python -m src.retrain --data labelled.csv # train on new data, keep it only if better
-pytest tests/                             # 153 tests, using a temporary database
+pytest tests/                             # 160 tests, using a temporary database
 mlflow ui --backend-store-uri sqlite:///mlflow.db
 ```
 

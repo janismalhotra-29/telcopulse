@@ -25,7 +25,7 @@ const ICONS = {
   "/planner": "M12 2v4M12 18v4M2 12h4M18 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", theme: "M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z",
   "/": "M3 3h8v10H3zM13 3h8v6h-8zM13 11h8v10h-8zM3 15h8v6H3z", "/customers": "M5 3h4l2 5-3 2a11 11 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z",
   "/trends": "M3 6c6 0 8 12 18 12M3 18c6 0 8-12 18-12M3 12h18", "/calls": "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01", find: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4",
-  "/check": "M4 18a8 8 0 1 1 16 0M12 18l4-6", "/analytics": "M3 21h18M5 17l5-6 4 3 6-8", "/results": "M4 12l5 5L20 6",
+  "/check": "M4 18a8 8 0 1 1 16 0M12 18l4-6", "/analytics": "M3 21h18M5 17l5-6 4 3 6-8", "/results": "M4 12l5 5L20 6", "/proof": "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5",
   "/model": "M4 21V10M10 21V4M16 21v-8M21 21H2", "/monitoring": "M2 12h4l3-8 5 16 3-8h5", "/admin": "M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6" };
 function icon(p) {
   const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), d = document.createElementNS(ns, "path");
@@ -269,6 +269,34 @@ async function predictionPage() {
     h("div", { class: "cards" }, h("div", { class: "card w5" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Try your own offer"), h("p", { class: "sub" }, "See what a different deal would do."))), what),
       h("div", { class: "card w7 stack" }, h("h2", {}, "Before and after the offer"), plot(150, "Risk before and after the offer", () => ({ type: "bar", data: { labels: ["Now", "With the offer"], datasets: [{ label: "Chance of leaving", data: [0, 0], borderRadius: 4, maxBarThickness: 36 }] }, options: { indexAxis: "y", plugins: { legend: { display: false }, tooltip: { callbacks: { label: x => ` ${x.parsed.x}% chance of leaving` } } }, scales: { x: { min: 0, max: 100, ticks: { stepSize: 25, callback: v => v + "%" } }, y: { grid: { display: false } } } } }), compare), versus)));
   return page;
+}
+
+/* ---------- Does it work? ---------- */
+async function proofPage() {
+  const d = await api("/api/proof");
+  if (!d.real) return h("div", { class: "stack" }, h("h1", {}, "No test results yet"), h("p", { class: "lead" }, "Run python -m src.proof on the server, then reload this page."));
+  const ABOUT = { real: ["Real telecom company", "customers of a real telecom company in Iran", "Call people who complained first"], ibm: ["IBM sample", "customers from IBM's sample, which the model never saw in training", "Call the newest monthly customers first"] };
+  let set = "real", at = d.real.steps.findIndex(s => s.share === .2);
+  const answer = h("h2", {}), under = h("p", { class: "answer-line" }), rows = h("div", { class: "proof-rows", role: "status" }), note = h("p", { class: "proof-note" });
+  const calls = slider("Your team can call", "share", 0, d.real.steps.length - 1, 1, at, v => `${pct(d[set].steps[v].share)} of customers`, () => { at = +$("input", calls).value; draw(); });
+  const row = (name, share, main) => { const n = Math.round(share * 100); return h("div", { class: "proof-row" + (main ? " main" : "") }, h("span", {}, name), h("div", { class: "ticks", "aria-hidden": "true" }, Array.from({ length: 50 }, (_, i) => h("i", { class: i < n / 2 ? "on" : "" }))), h("strong", {}, n)); };
+  function draw() {
+    const x = d[set], s = x.steps[at], [, people, rule] = ABOUT[set], gap = s.model - s.rule, unsure = s.rule >= s.model_range[0] && s.rule <= s.model_range[1];
+    answer.textContent = `It reaches ${n0(Math.round(s.model * 100))} of every 100 customers who left`;
+    under.textContent = `Tested on ${n0(x.customers)} ${people}. ${n0(x.left)} of them left.`;
+    rows.replaceChildren(row("TelcoPulse", s.model, true), row(rule, s.rule), row("Call anyone, at random", s.share));
+    note.textContent = unsure ? "Here the simple rule does about as well as TelcoPulse. TelcoPulse also gives the reasons, the offers and a call list." : gap > 0 ? "TelcoPulse beats both the simple rule and random calls here." : "Here the simple rule does better than TelcoPulse.";
+  }
+  draw();
+  const r = d.real;
+  return h("div", {}, h("h1", {}, "Does TelcoPulse really work?"), h("p", { class: "lead", style: "margin-top:6px" }, "We checked it on customers whose answer is already known: some left, some stayed."),
+    h("section", { class: "view", style: "margin-top:18px" }, h("div", { class: "view-head" }, h("div", {}, answer, under), segments(Object.entries(ABOUT).map(([k, v]) => [k, v[0]]), set, k => { set = k; draw(); })), h("div", { class: "proof-calls" }, calls), rows, note),
+    h("div", { class: "cards", style: "margin-top:18px" },
+      h("div", { class: "card w6 stack", style: "--gap:12px" }, h("h2", {}, "How we kept the test fair"), h("ul", { class: "why" }, h("li", {}, "TelcoPulse learned from some of this company's customers and was tested on the others. The algorithm and settings are the same as for IBM's data."), h("li", {}, `We removed ${n0(r.copies)} repeated customers from the file.`),
+        h("li", {}, `Many others are almost the same, so we kept similar customers together. That made the test harder: the score fell from ${r.easy_roc_auc.toFixed(2)} to ${r.roc_auc.toFixed(2)}. We show the harder one.`))),
+      h("div", { class: "card w6 stack", style: "--gap:12px" }, h("h2", {}, "What this does not prove yet"), h("ul", { class: "why" }, h("li", {}, "That an offer makes someone stay. Only a trial with a real team can show that."), h("li", {}, "That one model fits every company. Each company should train it on its own customers.")),
+        h("p", {}, "TelcoPulse can run that trial. It leaves some customers out, then compares the two groups."), h("div", {}, h("a", { class: "btn", href: "/planner" }, "Plan a trial")))),
+    h("p", { class: "muted small", style: "margin-top:16px" }, "Data: Iranian Churn, UCI Machine Learning Repository, ", h("a", { href: "https://doi.org/10.24432/C5JW3Z", target: "_blank", rel: "noopener" }, "10.24432/C5JW3Z"), ", CC BY 4.0. Scores are ROC-AUC, where 0.5 is a guess and 1 is perfect."));
 }
 
 /* ---------- Analytics and savings ---------- */

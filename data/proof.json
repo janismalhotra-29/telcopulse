@@ -1,0 +1,187 @@
+{
+  "real": {
+    "customers": 2850,
+    "left": 446,
+    "roc_auc": 0.903,
+    "roc_auc_range": [
+      0.889,
+      0.918
+    ],
+    "steps": [
+      {
+        "share": 0.05,
+        "calls": 142,
+        "rule": 0.283,
+        "model": 0.307,
+        "model_range": [
+          0.282,
+          0.332
+        ]
+      },
+      {
+        "share": 0.1,
+        "calls": 285,
+        "rule": 0.491,
+        "model": 0.484,
+        "model_range": [
+          0.449,
+          0.521
+        ]
+      },
+      {
+        "share": 0.15,
+        "calls": 428,
+        "rule": 0.639,
+        "model": 0.614,
+        "model_range": [
+          0.578,
+          0.658
+        ]
+      },
+      {
+        "share": 0.2,
+        "calls": 570,
+        "rule": 0.729,
+        "model": 0.717,
+        "model_range": [
+          0.681,
+          0.759
+        ]
+      },
+      {
+        "share": 0.25,
+        "calls": 712,
+        "rule": 0.791,
+        "model": 0.794,
+        "model_range": [
+          0.756,
+          0.835
+        ]
+      },
+      {
+        "share": 0.3,
+        "calls": 855,
+        "rule": 0.883,
+        "model": 0.859,
+        "model_range": [
+          0.832,
+          0.888
+        ]
+      },
+      {
+        "share": 0.35,
+        "calls": 997,
+        "rule": 0.908,
+        "model": 0.886,
+        "model_range": [
+          0.86,
+          0.912
+        ]
+      },
+      {
+        "share": 0.4,
+        "calls": 1140,
+        "rule": 0.935,
+        "model": 0.892,
+        "model_range": [
+          0.869,
+          0.923
+        ]
+      }
+    ],
+    "rows": 3150,
+    "copies": 300,
+    "easy_roc_auc": 0.977
+  },
+  "ibm": {
+    "customers": 1409,
+    "left": 374,
+    "roc_auc": 0.842,
+    "roc_auc_range": [
+      0.818,
+      0.863
+    ],
+    "steps": [
+      {
+        "share": 0.05,
+        "calls": 70,
+        "rule": 0.131,
+        "model": 0.15,
+        "model_range": [
+          0.135,
+          0.171
+        ]
+      },
+      {
+        "share": 0.1,
+        "calls": 141,
+        "rule": 0.243,
+        "model": 0.289,
+        "model_range": [
+          0.26,
+          0.317
+        ]
+      },
+      {
+        "share": 0.15,
+        "calls": 211,
+        "rule": 0.353,
+        "model": 0.396,
+        "model_range": [
+          0.361,
+          0.436
+        ]
+      },
+      {
+        "share": 0.2,
+        "calls": 282,
+        "rule": 0.449,
+        "model": 0.508,
+        "model_range": [
+          0.471,
+          0.543
+        ]
+      },
+      {
+        "share": 0.25,
+        "calls": 352,
+        "rule": 0.508,
+        "model": 0.575,
+        "model_range": [
+          0.536,
+          0.623
+        ]
+      },
+      {
+        "share": 0.3,
+        "calls": 423,
+        "rule": 0.599,
+        "model": 0.674,
+        "model_range": [
+          0.626,
+          0.718
+        ]
+      },
+      {
+        "share": 0.35,
+        "calls": 493,
+        "rule": 0.666,
+        "model": 0.733,
+        "model_range": [
+          0.697,
+          0.783
+        ]
+      },
+      {
+        "share": 0.4,
+        "calls": 564,
+        "rule": 0.719,
+        "model": 0.799,
+        "model_range": [
+          0.759,
+          0.839
+        ]
+      }
+    ]
+  }
+}

@@ -96,7 +96,7 @@ def page():
     return FileResponse(os.path.join(config.BASE_DIR, "src", "templates", "index.html"), headers={"Cache-Control": "no-cache"})
 
 
-for _path in ("/", "/customers", "/calls", "/planner", "/check", "/analytics", "/trends", "/results", "/report", "/model", "/monitoring", "/admin"):
+for _path in ("/", "/customers", "/calls", "/planner", "/check", "/analytics", "/trends", "/proof", "/results", "/report", "/model", "/monitoring", "/admin"):
     app.add_api_route(_path, page, include_in_schema=False)
 
 
@@ -317,6 +317,12 @@ def model_checks(_user=Depends(auth.admin)):
 @app.get("/api/past-customers", include_in_schema=False)
 def past_customers(_user=Depends(auth.staff)):
     return insights.past_customers()
+
+
+@app.get("/api/proof", include_in_schema=False)
+def proof(_user=Depends(auth.staff)):
+    """Written by python -m src.proof."""
+    return read_json(config.PROOF_PATH, None) or {}
 
 
 SORTS = {"loss": "expected_loss DESC", "risk": "prob DESC", "bill": "monthly DESC", "newest": "tenure ASC, prob DESC"}

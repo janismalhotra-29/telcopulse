@@ -65,7 +65,7 @@ const select = (name, options, value, onchange) => {
 /* ---------- Navigation ---------- */
 const PAGES = {
   "/": ["Dashboard", dashboardPage], "/trends": ["Company trends", trendsPage], "/customers": ["Customers at risk", customersPage], "/calls": ["Call queue", callsPage], "/planner": ["Campaign planner", plannerPage], "/check": ["Churn prediction", predictionPage],
-  "/analytics": ["Analytics and savings", analyticsPage], "/results": ["Results", resultsPage], "/report": ["Report", reportPage],
+  "/analytics": ["Analytics and savings", analyticsPage], "/proof": ["Does it work?", proofPage], "/results": ["Results", resultsPage], "/report": ["Report", reportPage],
   "/model": ["Model performance", modelPage], "/monitoring": ["Monitoring", monitoringPage], "/admin": ["Settings", adminPage] };
 function go(url) { history.pushState({}, "", url); render(); }
 document.addEventListener("click", e => {
@@ -89,7 +89,7 @@ function drawBar(waiting) {
   bar.replaceChildren(h("a", { class: "logo", href: "/", title: "Go to the start page", onclick: toStart }, bars(), h("span", {}, "TelcoPulse", h("small", {}, "Customer retention"))),
     h("nav", { "aria-label": "Main" }, h("a", { href: "/", onclick: toStart }, icon("start"), h("span", {}, "Start page")), ["/"].map(link)),
     h("nav", { "aria-label": "Daily work" }, h("button", { type: "button", onclick: openUpload }, icon("upload"), h("span", {}, "Upload your CSV")), ["/check", "/customers", "/calls", "/planner", "/results"].map(link)),
-    h("nav", { "aria-label": "Graphs" }, ["/trends", "/analytics"].map(link)),
+    h("nav", { "aria-label": "Graphs" }, ["/trends", "/analytics", "/proof"].map(link)),
     others.length > 0 && h("nav", { "aria-label": "Model and settings" }, moreButton, rest));
   topBar.replaceChildren(h("button", { class: "burger", "aria-label": "Open the menu", onclick: () => document.body.classList.toggle("menu") }, h("i"), h("i"), h("i")),
     h("strong", {}, (PAGES[here] || PAGES["/"])[0]),

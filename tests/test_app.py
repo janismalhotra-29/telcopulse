@@ -17,7 +17,7 @@ def send(c, text, name="list.csv", url="/api/upload", **data):
 
 # ---------- Sign-in ----------
 @pytest.mark.parametrize("path", ["/api/overview", "/api/customers", "/api/customers/export", "/api/offers", "/api/offers/export",
-                                  "/api/results", "/api/calls", "/api/customer/history?id=1", "/api/dashboard", "/api/past-customers", "/api/customer?id=1", "/api/admin/model-checks", "/api/admin/model", "/api/admin/team", "/api/admin/settings", "/api/sample-file"])
+                                  "/api/results", "/api/calls", "/api/customer/history?id=1", "/api/dashboard", "/api/past-customers", "/api/proof", "/api/customer?id=1", "/api/admin/model-checks", "/api/admin/model", "/api/admin/team", "/api/admin/settings", "/api/sample-file"])
 def test_nothing_is_visible_without_signing_in(visitor, path):
     assert visitor.get(path).status_code == 401
 
@@ -298,7 +298,7 @@ def test_admin_page_shows_measured_numbers(loaded):
 
 def test_pages_and_health(visitor):
     assert visitor.get("/health").json()["status"] == "ok"
-    for path in ("/", "/customers", "/planner", "/check", "/analytics", "/results", "/report", "/model", "/monitoring", "/admin"):
+    for path in ("/", "/customers", "/planner", "/check", "/analytics", "/proof", "/results", "/report", "/model", "/monitoring", "/admin"):
         r = visitor.get(path)
         assert r.status_code == 200 and "Content-Security-Policy" in r.headers
     assert "https://" not in visitor.get("/").text + visitor.get("/static/app.css").text

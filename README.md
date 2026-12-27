@@ -24,6 +24,20 @@ Measured once on 1,409 customers from a public IBM sample dataset that the model
 | :---: | :---: | :---: | :---: | :---: |
 | **0.842** | **74.3%** | 54.8% | 65% | 11% |
 
+### Tested on a real operator too
+
+IBM's sample describes a fictional company, so the same recipe was repeated on 3,150 customers of a real Iranian operator, with no new tuning.
+
+| Leavers reached when the team can call 1 customer in 5 | TelcoPulse | Simple rule | Random |
+| :--- | :---: | :---: | :---: |
+| Real operator (2,850 customers after removing copies) | **72%** | 73% | 20% |
+| IBM sample (1,409 unseen customers) | **51%** | 45% | 20% |
+
+- **The strict score is the one reported.** An ordinary split gives a ROC-AUC of 0.98 on the real operator, but many of its rows are nearly identical. With similar customers kept in the same fold it is **0.90**.
+- **The model does not beat a good rule everywhere.** On the real operator, calling people who complained first works about as well.
+
+Run it again with `python -m src.proof`. The app shows it under "Does it work?".
+
 ## What it does
 
 - **Shows company trends**: which services customers use, how each one is doing, and how that changes with every list.
@@ -69,7 +83,7 @@ flowchart LR
 | Model | LightGBM, scikit-learn, XGBoost, SHAP, MLflow |
 | Backend | Python, FastAPI, SQLite, pandas |
 | Interface | HTML, CSS, JavaScript, Chart.js |
-| Quality and delivery | pytest (153 tests), GitHub Actions, Docker |
+| Quality and delivery | pytest (160 tests), GitHub Actions, Docker |
 
 ## Engineering decisions
 
@@ -100,7 +114,7 @@ The [guide](docs/GUIDE.md) covers the file format, API, training, hosting and co
 
 ## Limits
 
-The data is the public [IBM Telco Customer Churn](https://github.com/IBM/telco-customer-churn-on-icp4d) dataset: 7,043 customers and no dates. IBM made it as a sample about a fictional company, so results on real customers will differ. Offer effects are patterns in past customers, not proof that an offer makes someone stay. A company should train on its own customers and use the control group before trusting an offer.
+The data is the public [IBM Telco Customer Churn](https://github.com/IBM/telco-customer-churn-on-icp4d) dataset: 7,043 customers and no dates. IBM made it as a sample about a fictional company, so results on real customers will differ. The second test uses [Iranian Churn](https://doi.org/10.24432/C5JW3Z) from the UCI Machine Learning Repository, CC BY 4.0. Offer effects are patterns in past customers, not proof that an offer makes someone stay. A company should train on its own customers and use the control group before trusting an offer.
 
 ## Project information
 

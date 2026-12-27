@@ -107,5 +107,5 @@ function customerSpace(getRows, onOpen, hero) {
   if (hero) { spinButton.className = "hero-pause"; return { el: h("div", { class: "hero-map" }, plot, spinButton), update, show(on) { shown = on; if (on) { if (!still) rise = 0; wake(); } } }; }
   const key = h("div", { class: "row space-key" }, Object.keys(LEVEL).map(k => h("span", {}, h("i", { style: `background:${RISK[k]}` }), LEVEL[k])));
   const el = h("div", { class: "card space-card", hidden: true }, h("div", { class: "card-head" }, h("h2", {}, "Your customers in 3D"), spinButton), says, plot, h("div", { class: "row between" }, key, h("p", { class: "muted small" }, "Drag to turn it. Click a ball to open that customer.")));
-  return { el, update, show(on) { shown = on; el.hidden = !on; if (on) { if (!still) rise = 0; wake(); if (!hero) el.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" }); } } };
+  return { el, update, show(on) { shown = on; el.hidden = !on; if (on) { if (!still) rise = 0; wake(); } } };
 }

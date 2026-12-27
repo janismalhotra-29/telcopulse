@@ -56,11 +56,15 @@ async function buildScene() {
   const waves = [0, 1, 2].map(() => { const w = new T.Mesh(new T.TorusGeometry(1, .012, 6, 72), new T.MeshBasicMaterial({ color: 0xffb9a0, transparent: true, depthWrite: false })); w.rotation.x = Math.PI / 2; w.position.y = 5.3; tower.add(w); return w; });
   const soft = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "#fff"); r.addColorStop(.25, "rgba(255,255,255,.55)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
 
+  // The call: a ring of green light that runs out from the tower.
+  const wall = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 96, 1, true), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, side: T.DoubleSide, blending: T.AdditiveBlending, map: paint(4, 128, g => { const r = g.createLinearGradient(0, 0, 0, 128); r.addColorStop(0, "#000"); r.addColorStop(.7, "#0f4a35"); r.addColorStop(1, "#7dffd0"); g.fillStyle = r; g.fillRect(0, 0, 4, 128); }) })); wall.visible = false; world.add(wall);
+
   const city = new T.Group(); world.add(city);
   const tile = new T.RoundedBoxGeometry(1, 1, 1, 3, .06), block = new T.RoundedBoxGeometry(1, 1, 1, 2, .07), relay = new T.RoundedBoxGeometry(.34, .22, .34, 2, .05), rod = new T.CylinderGeometry(1, 1, 1, 8), hit = new T.CylinderGeometry(1, 1, 1, 12);
   hit.rotateY(.26);
-  let sharp = Math.min(1.5, devicePixelRatio || 1, (+saved("sharp") || 9) + .25), pace = 1.5, shot = null, tall = false, places = [], pulses = [], stacks = [], risen = 1, yaw = 0, swing = 0, tilt = .72, aim = { yaw: 0, tilt: .72 }, W = 0, H = 0;
-  function populate(groups, cuts, again, per = 1) {
+  let sharp = Math.min(1.5, devicePixelRatio || 1, (+saved("sharp") || 9) + .25), pace = 1.5, shot = null, tall = false, places = [], pulses = [], stacks = [], risen = 1, reach = 99, yaw = 0, swing = 0, tilt = .72, aim = { yaw: 0, tilt: .72 }, W = 0, H = 0;
+  function populate(groups, cuts, again, per = 1, ringing = false) {
+    reach = ringing ? 0 : 99; wall.visible = false;
     city.traverse(x => { if (x.isInstancedMesh) x.dispose(); else if (x.isSprite || x.userData.own) x.material.dispose(); }); city.clear(); places = []; pulses = []; stacks = [];
     const level = v => v >= cuts[1] ? "HIGH" : v >= cuts[0] ? "MEDIUM" : "LOW", order = Object.keys(CONTRACT_NAME).flatMap(c => ["Fiber optic", "DSL", "No"].map(i => groups.find(g => g.contract === c && g.internet === i))).filter(Boolean);
     const sized = order.map(g => { const n = Math.ceil(Math.sqrt(g.blocks.length)), gap = Math.min(.5, 3.2 / n); return { g, n, gap, size: n * gap + .5 }; });  // Very large groups are drawn smaller so they never touch the next one.
@@ -72,7 +76,7 @@ async function buildScene() {
       const spots = []; for (let i = 0; i < d.n; i++) for (let k = 0; k < d.n; k++) spots.push([(i - (d.n - 1) / 2) * d.gap, (k - (d.n - 1) / 2) * d.gap]);
       spots.sort((p, q) => Math.hypot(...p) - Math.hypot(...q));  // The riskiest stand in the middle, like a skyline.
       const done = Math.round((d.g.called || 0) / per);  // Buildings that stand for customers you would call.
-      d.g.blocks.forEach((b, i) => { const v = i < done ? b * .5 : b; levels[i < done ? "CALLED" : level(v)].push({ x: x + spots[i][0], z: z + spots[i][1], w: d.gap * .74, y: .18 + v * 2.9, wait: i / d.g.blocks.length * .5 }); });
+      d.g.blocks.forEach((b, i) => { const v = i < done ? b * .5 : b, one = { x: x + spots[i][0], z: z + spots[i][1], w: d.gap * .74, y: .18 + v * 2.9, wait: i / d.g.blocks.length * .5 }; levels[i < done ? "CALLED" : level(v)].push(one); if (ringing && i < done) { one.d = Math.hypot(one.x, one.z); one.was = .18 + b * 2.9; levels[level(b)].push({ ...one, y: one.was, out: true }); } });
       const target = new T.Mesh(hit, new T.MeshBasicMaterial({ visible: false })); target.userData.own = true; target.position.set(x, .9, z); target.scale.set(d.size * .68, 1.8, d.size * .68); target.userData.group = d.g; city.add(target);
       const top = .35 + d.g.blocks[0] * 2.9, len = Math.hypot(x, z), ux = x / len, uz = z / len, from = 2.5, to = len - d.size * .56, mid = (from + to) / 2;
       const wire = put(rod, new T.MeshBasicMaterial({ color: tone(d.g) !== "LOW" ? 0xff7a5e : 0xb98456 }), ux * mid, .06, uz * mid, city, false); wire.userData.own = true; wire.quaternion.setFromUnitVectors(up, new T.Vector3(ux, 0, uz)); wire.scale.set(.022, to - from, .022);
@@ -84,15 +88,15 @@ async function buildScene() {
     for (const [k, list] of Object.entries(levels)) if (list.length) { const m = new T.InstancedMesh(block, M[k], list.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; city.add(m); stacks.push({ m, list }); }
     risen = again ? 0 : 1; grow();
   }
-  function grow() { for (const { m, list } of stacks) { list.forEach((b, i) => { const t = Math.max(0, Math.min(1, (risen - b.wait) / .5)), y = Math.max(.02, b.y * (1 - (1 - t) ** 3)); o.position.set(b.x, .2 + y / 2, b.z); o.quaternion.identity(); o.scale.set(b.w, y, b.w); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.instanceMatrix.needsUpdate = true; } renderer.shadowMap.needsUpdate = true; }
+  function grow() { for (const { m, list } of stacks) { list.forEach((b, i) => { const t = Math.max(0, Math.min(1, (risen - b.wait) / .5)), k = b.d == null ? 1 : Math.max(0, Math.min(1, (reach - b.d) / 1.6)), y = b.out ? (k ? .001 : b.y) : b.d == null ? Math.max(.02, b.y * (1 - (1 - t) ** 3)) : k ? b.was + (b.y - b.was) * k * k * (3 - 2 * k) + Math.sin(k * Math.PI) * .45 : .001; o.position.set(b.x, .2 + y / 2, b.z); o.quaternion.identity(); o.scale.set(y > .001 ? b.w : .001, y, y > .001 ? b.w : .001); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.instanceMatrix.needsUpdate = true; } renderer.shadowMap.needsUpdate = true; }
   renderer.shadowMap.autoUpdate = false;
   function look(side) {
-    const home = tall ? Math.max(29, 23.5 * H / W) : shot ? 25.5 + Math.max(0, 1.6 - (W - side) / H) * 11.5 : 24.4 + Math.max(0, 1.6 - W / H) * 9, s = shot, far = s ? home + (s.far * (tall ? 1.3 : 1) - home) * s.film : home, k = s ? s.film : 0, dark = s ? s.dark : 0;
+    const home = tall ? Math.max(30, 24.3 * H / W) : shot ? 25.5 + Math.max(0, 1.6 - (W - side) / H) * 11.5 : 25.6 + Math.max(0, 1.6 - W / H) * 9, s = shot, far = s ? home + (s.far * (tall ? 1.3 : 1) - home) * s.film : home, k = s ? s.film : 0, dark = s ? s.dark : 0;
     sky.visible = pool.visible = !!s; pool.material.opacity = .2 + .6 * dark; sky.material.color.setScalar(.35 + .65 * dark); world.fog.color.copy(night).lerp(dusk, dark); world.fog.near = (tall ? 40 : 30) * (1 - k) + 14 * k; world.fog.far = (tall ? 75 : 58) * (1 - k) + 60 * k;
     sun.intensity = 3.1 - 2.1 * dark; air.intensity = 1.15 - .55 * dark; warm.intensity = 26 + 60 * dark; warm.distance = 9 + 8 * dark; M.LOW.emissiveIntensity = dark * 1.1;
     M.LOW.color.copy(pale).lerp(dim, s ? s.focus : 0); M.HIGH.emissiveIntensity = .55 + (s ? s.focus * (.35 + .3 * Math.sin(s.time * 3.2)) : 0);
     if (s) { yaw = s.yaw; tilt = s.tilt; }
-    camera.position.set(Math.sin(yaw) * Math.cos(tilt) * far, Math.sin(tilt) * far, Math.cos(yaw) * Math.cos(tilt) * far); camera.lookAt(0, (tall ? .4 : 1.15) * (1 - k) + (s ? s.aim : 0) * k, 0); camera.aspect = W / H; camera.setViewOffset(W, H, -side / 2, (tall ? 0 : shot ? 40 : H * .095) * (1 - k) + (s && tall ? H * .17 : 0), W, H); camera.updateProjectionMatrix();
+    const tx = s ? s.x : 0, tz = s ? s.z : 0; camera.position.set(tx + Math.sin(yaw) * Math.cos(tilt) * far, Math.sin(tilt) * far, tz + Math.cos(yaw) * Math.cos(tilt) * far); camera.lookAt(tx, (tall ? .4 : 1.15) * (1 - k) + (s ? s.aim : 0) * k, tz); camera.aspect = W / H; camera.setViewOffset(W, H, -side / 2, (tall ? H * .035 : shot ? 40 : H * .115) * (1 - k) + (s && tall ? H * .17 : 0), W, H); camera.updateProjectionMatrix();
   }
   const at = new T.Vector3(), ray = new T.Raycaster(), mouse = new T.Vector2();
   return { canvas, populate,
@@ -101,6 +105,8 @@ async function buildScene() {
     ease() { if (sharp <= .7) return false; sharp = Math.max(.7, sharp - .25); saved("sharp", sharp); renderer.setPixelRatio(sharp); renderer.setSize(W, H, false); return true; }, places: () => places,
     size(w, ht) { const was = tall; W = w; H = ht; tall = w / ht < 1; renderer.setPixelRatio(sharp); renderer.setSize(w, ht, false); return was !== tall; },
     turn(dx, dy) { aim.yaw = Math.max(-1.1, Math.min(1.1, aim.yaw - dx * .005)); aim.tilt = Math.max(.32, Math.min(1.25, aim.tilt + dy * .004)); }, home() { aim = { yaw: 0, tilt: .72 }; },
+    /* How far the call has travelled. Each building turns green when the ring reaches it. */
+    ring(r) { reach = r; wall.visible = r > 2.3 && r < 17; wall.scale.set(r, 1.5, r); wall.position.y = .75; wall.material.opacity = Math.max(0, Math.min(1, (17 - r) / 6)); for (const p of places) if (p.g.called && Math.hypot(p.x, p.z) < r) p.edge.material.color.set(0x35b98c); grow(); },
     screen(p) { at.set(p.x, p.top + .45, p.z).project(camera); return { x: (at.x + 1) / 2 * W, y: (1 - at.y) / 2 * H }; },
     pick(x, y) { mouse.set(x / W * 2 - 1, 1 - y / H * 2); ray.setFromCamera(mouse, camera); return ray.intersectObjects(places.map(p => p.target))[0]?.object.userData.group || null; },
     film(s) { shot = s; pace = s ? 4 : 1.5; if (!s) { yaw = swing = 0; tilt = aim.tilt; } },
@@ -115,10 +121,10 @@ async function buildScene() {
 }
 
 /* The scene in its own panel, with the customer groups listed beside it. It is only redrawn when something changes. */
-function customerNetwork(getData, act, onReplay) {
+function customerNetwork(getData, act) {
   const view = h("div", { class: "net-view" }), tag = h("div", { class: "net-tag", hidden: true }), list = h("ul", { class: "net-list" }), all = h("button", { class: "link", type: "button", onclick: () => { whole = !whole; fill(false); } }), note = h("p", { class: "net-note" });
-  const reset = h("button", { class: "link", type: "button", hidden: true, onclick: () => { S.home(); reset.hidden = true; wake(); } }, "Reset view"), replay = h("button", { class: "link", type: "button", onclick: onReplay }, "Go to the start page"), pause = h("button", { class: "link", type: "button", onclick: () => { alive = !alive; pause.textContent = alive ? "Pause" : "Play"; wake(60); } }, "Pause");
-  const box = h("div", { class: "net" }, view, h("div", { class: "net-side" }, h("h2", {}, "Which groups are at risk?"), list, all, h("div", { class: "net-foot" }, note, h("div", { class: "row" }, replay, !calmMotion && pause, reset))));
+  const reset = h("button", { class: "link", type: "button", hidden: true, onclick: () => { S.home(); reset.hidden = true; wake(); } }, "Reset view"), pause = h("button", { class: "link", type: "button", onclick: () => { alive = !alive; pause.textContent = alive ? "Pause" : "Play"; wake(60); } }, "Pause");
+  const box = h("div", { class: "net" }, view, h("div", { class: "net-side" }, h("p", { class: "net-title" }, "Customers at risk in each group"), list, all, h("div", { class: "net-foot" }, note, h("div", { class: "row" }, !calmMotion && pause, reset))));
   let S = null, shown = false, seen = true, frame = 0, last = 0, until = 0, drag = null, over = null, picked = null, whole = false, calls = {}, W = 0, H = 0, alive = !calmMotion, clock = 0, slow = 0, moved = 0;
   // Never draw while the page is being scrolled, so scrolling stays smooth.
   addEventListener("scroll", () => { moved = performance.now(); }, { passive: true });

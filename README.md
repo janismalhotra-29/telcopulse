@@ -12,7 +12,7 @@
 
 No login needed. The first load can take about a minute, because the free server sleeps when nobody is using it.
 
-![Tour of TelcoPulse: opening film, dashboard, company trends, call queue, prediction, campaign planner and model performance](docs/images/tour.gif)
+![Tour of TelcoPulse: opening film, dashboard one question at a time, call queue, prediction, campaign planner and model performance](docs/images/tour.gif)
 
 Most churn projects stop at a prediction. TelcoPulse goes on to the decision: which customers to call within a budget, what to offer each one, what to say, and whether it worked.
 

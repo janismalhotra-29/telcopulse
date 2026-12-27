@@ -10,10 +10,10 @@ function setTheme(name, save) {
   for (const k of ["HIGH", "MEDIUM", "LOW"]) RISK[k] = C[k];
   Object.assign(CONTRACT_COLOR, { "Month-to-month": C.c1, "One year": C.c2, "Two year": C.c3 });
   Chart.defaults.color = C.text; Chart.defaults.scale.grid.color = C.grid; Chart.defaults.elements.arc.borderColor = C.card;
-  if (save) try { localStorage.setItem("telcopulse-theme", name); } catch { /* the choice just isn't remembered */ }
+  if (save) try { localStorage.setItem("telcopulse-look", name); } catch { /* the choice just isn't remembered */ }
 }
-function savedTheme() { try { return localStorage.getItem("telcopulse-theme"); } catch { return null; } }
-setTheme(savedTheme() === "light" ? "light" : "dark");  // Dark first, like the start page.
+function savedTheme() { try { return localStorage.getItem("telcopulse-look"); } catch { return null; } }
+setTheme(savedTheme() === "dark" ? "dark" : "light");
 const CONTRACT_NAME = { "Month-to-month": "Month-to-month", "One year": "1 year", "Two year": "2 years" };
 const INTERNET_NAME = { "Fiber optic": "Fibre", DSL: "DSL", No: "No internet" };
 const pct1 = x => (x * 100).toFixed(1) + "%";
@@ -96,6 +96,10 @@ function counter(format) {
     requestAnimationFrame(step);
   } };
 }
+// The dashboard answers one question at a time. The step you were on is kept while the page is open.
+let dashStep = "where";
+const sum = a => a.reduce((x, y) => x + y, 0);
+const STEPS = [["where", "Where", "Where are they?"], ["when", "When", "When do they leave?"], ["why", "Why", "Why do they leave?"], ["who", "Who to call", "Who should you call first?"], ["whatif", "What if", "What if you call them?"]];
 async function dashboardPage() {
   const q = new URLSearchParams(location.search);
   const chosen = { level: q.get("level") || "", contract: q.get("contract") || "", internet: q.get("internet") || "", tenure_group: q.get("tenure_group") || "" };
@@ -107,9 +111,9 @@ async function dashboardPage() {
 
   let trendMode = "risk", barMode = "at_risk", turn = 0;
   const dots = {}, contract = {}, internet = {}, spread = {};
-  const loss = counter(v => money(v)), high = counter(v => n0(Math.round(v))), chance = counter(v => Math.round(v) + "%"), kept = h("div"), key = h("div", { class: "key" });
-  const heading = h("h1"), clear = h("button", { class: "link", onclick: () => { for (const k in chosen) { chosen[k] = ""; selects[k].value = ""; } load(); } }, "Clear filters");
-  const deck = callDeck(() => load()), reasons = reasonBars(), first = h("p", { class: "answer-line" }), howMany = h("p", { class: "answer-line" }), whyLine = h("p", { class: "answer-line" }), towers = skyline(name => toggle("tenure_group", name)), ring = solidRing(name => toggle("level", name)), shortMoney = v => short(v), recent = h("div", { class: "stack" }), body = h("div");
+  const loss = counter(v => money(v)), kept = h("span"), key = h("div", { class: "key" });
+  const heading = h("h1"), clear = h("button", { class: "link", onclick: () => { for (const k in chosen) { chosen[k] = ""; selects[k].value = ""; } load(); } }, "Show everyone");
+  const deck = callDeck(() => load()), reasons = reasonBars(), howMany = h("p", { class: "answer-line" }), says = { who: "Start with the customer who could cost you the most.", whatif: "Every customer you call turns green in the city." }, towers = skyline(name => toggle("tenure_group", name)), ring = solidRing(name => toggle("level", name)), shortMoney = v => short(v), recent = h("div", { class: "stack" }), body = h("div");
   const G = k => d.groups[k];
   const fade = (dim, colors) => G(dim).map((g, i) => (chosen[dim] && chosen[dim] !== g.name) ? colors[i] + "44" : colors[i]);
   const trendValues = () => G("tenure_group").map(g => trendMode === "risk" ? (g.average_risk == null ? null : +(g.average_risk * 100).toFixed(1)) : g.expected_loss);
@@ -120,7 +124,7 @@ async function dashboardPage() {
     level: select("level", [["", "All"], ...Object.entries(LEVEL)], chosen.level), contract: select("contract", [["", "All"], ...Object.entries(CONTRACT_NAME)], chosen.contract),
     internet: select("internet", [["", "All"], ...Object.entries(INTERNET_NAME)], chosen.internet), tenure_group: select("tenure_group", [["", "All"], ...G("tenure_group").map(g => [g.name, g.name + " months"])], chosen.tenure_group) };
   for (const [k, s] of Object.entries(selects)) s.addEventListener("change", () => { chosen[k] = s.value; load(); });
-  const toggle = (dim, name) => { chosen[dim] = chosen[dim] === name ? "" : name; selects[dim].value = chosen[dim]; openFilters(); load(); };
+  const toggle = (dim, name) => { chosen[dim] = chosen[dim] === name ? "" : name; selects[dim].value = chosen[dim]; load(); };
   const click = dim => ({ onClick: (_e, els) => els.length && toggle(dim, G(dim)[els[0].index].name), onHover: pointer });
 
   async function load() {
@@ -132,31 +136,33 @@ async function dashboardPage() {
     for (const [ref, dim, colors] of [[contract, "contract", Object.values(CONTRACT_COLOR)], [internet, "internet", [C.c1, C.c1, C.c1]]]) setData(ref, [barValues(dim)], [fade(dim, colors)]);
     setData(spread, [d.spread]);
     if (dots.chart) { dots.chart.data.datasets = mapSets(); dots.chart.update(); }
-    mapNote.textContent = mapText(); space.update(); cloud.update(); net.update(chosen); showTry();
+    mapNote.textContent = mapText(); space.update(); cloud.update(); net.update(chosen);
   }
   function draw() {
     const filtered = Object.values(chosen).some(Boolean), r = d.results.counts;
     heading.textContent = d.at_risk ? `${n0(d.at_risk)} of ${n0(d.customers)} customers may leave` : d.customers ? `None of these ${n0(d.customers)} customers look likely to leave` : "No customers match these filters";
-    clear.hidden = !filtered;
-    loss.set(d.expected_loss); high.set(G("level")[0].customers * (!chosen.level || chosen.level === "HIGH")); chance.set((d.average_risk || 0) * 100);
-    kept.hidden = !r.stayed.offers; kept.replaceChildren(h("span", {}, "Kept after an offer"), h("strong", { class: "num" }, money(r.stayed.yearly)));
-ring.set(G("level").map(g => ({ name: g.name, label: LEVEL[g.name], text: plural(g.customers, "customer"), size: g.customers, color: CITY[g.name], on: chosen.level === g.name, dim: chosen.level && chosen.level !== g.name })));
+    showing.hidden = !filtered; showingText.textContent = "Showing only: " + [LEVEL[chosen.level], CONTRACT_NAME[chosen.contract], INTERNET_NAME[chosen.internet], STAGE[chosen.tenure_group]].filter(Boolean).join(", ");
+    loss.set(d.expected_loss); kept.textContent = r.stayed.offers ? ` You have kept ${money(r.stayed.yearly)} a year so far.` : "";
+    const g0 = [...d.network.groups].sort((a, b) => b.at_risk - a.at_risk)[0]; says.where = filtered ? "The number at the top is only for the group you picked." : !g0?.at_risk ? "Nobody here looks likely to leave." : `${g0.at_risk * 2 > sum(d.network.groups.map(g => g.at_risk)) ? "Most of them are" : "The biggest group is"} ${groupName(g0).replace("Month", "month").replace(",", "")} customers.`;
+    ring.set(G("level").map(g => ({ name: g.name, label: LEVEL[g.name], text: plural(g.customers, "customer"), size: g.customers, color: CITY[g.name], on: chosen.level === g.name, dim: chosen.level && chosen.level !== g.name })));
     key.replaceChildren(...G("level").map(g => h("button", { "aria-pressed": String(chosen.level === g.name), onclick: () => toggle("level", g.name) }, h("i", { style: `background:${CITY[g.name]}` }), LEVEL[g.name], h("b", {}, n0(g.customers)))));
     deck.set(d.top); reasons.set(d.reasons); drawTrend();
     const share = d.at_risk / Math.max(1, d.customers); howMany.textContent = !d.at_risk ? "Nobody looks likely to leave." : share >= .5 ? `${pct(share)} of customers may leave.` : `About 1 in ${Math.round(1 / share)} customers may leave.`;
-    whyLine.textContent = d.reasons.length ? `${d.reasons[0].name} matters for ${n0(d.reasons[0].customers)} of the ${n0(d.at_risk)} at risk.` : "";
+says.why = d.reasons.length ? `The main reason is ${d.reasons[0].name.toLowerCase()}. It matters for ${n0(d.reasons[0].customers)} of the ${n0(d.at_risk)} at risk.` : "Nobody at risk here.";
     recent.replaceChildren(...(d.recent_offers.length ? d.recent_offers.map(o => h("div", { class: "row between", style: "flex-wrap:nowrap" }, h("div", {}, h("strong", {}, o.name || o.customer_id), h("p", { class: "muted small" }, o.title)), h("span", { class: "chip" }, STATUS[o.status]))) : [h("p", { class: "muted" }, "Approve an offer and it appears here.")]));
   }
   // One row for each stage of being a customer. The row that stands out is where most is at stake.
   const STAGE = { "0-5": "First 6 months", "6-11": "6 to 11 months", "12-23": "1 year", "24-35": "2 years", "36-47": "3 years", "48-59": "4 years", "60+": "5 years or more" };
+  const showingText = h("span"), showing = h("p", { class: "showing", hidden: true }, showingText, clear);
   const WHEN = { "0-5": "in their first 6 months", "6-11": "at 6 to 11 months", "12-23": "in their second year", "24-35": "in their third year", "36-47": "in their fourth year", "48-59": "in their fifth year", "60+": "after 5 years" };
   function drawTrend() {
     const g = G("tenure_group");
     const v = trendValues(), most = Math.max(...v.map(x => x || 0), 1e-9), pick = chosen.tenure_group, peak = g[v.indexOf(most)];
-    first.textContent = !peak ? "Nobody here." : trendMode === "risk" ? `The risk is highest ${WHEN[peak.name] || peak.name}.` : `The most money is at risk ${WHEN[peak.name] || peak.name}.`;
+    says.when = !peak ? "Nobody here." : trendMode === "risk" ? `The risk is highest ${WHEN[peak.name] || peak.name}.` : `The most money is at risk ${WHEN[peak.name] || peak.name}.`;
     const short = { "0-5": ["First 6", "months"], "6-11": ["6 to 11", "months"], "12-23": ["1 year"], "24-35": ["2 years"], "36-47": ["3 years"], "48-59": ["4 years"], "60+": ["5 years", "or more"] };
     towers.set(g.map((x, i) => ({ name: x.name, label: STAGE[x.name] || x.name, short: short[x.name] || [x.name], size: (v[i] || 0) / most, text: v[i] == null ? "None" : trendMode === "risk" ? Math.round(v[i]) + "%" : shortMoney(v[i]), more: plural(x.customers, "customer"), on: pick === x.name, dim: pick && pick !== x.name,
       color: CITY[x.average_risk >= d.cuts[1] ? "HIGH" : x.average_risk >= d.cuts[0] ? "MEDIUM" : "LOW"] })));
+    speak();
   }
   const mapSets = () => Object.keys(LEVEL).map(k => ({ label: LEVEL[k], data: d.map.filter(m => m[3] === k).map(m => ({ x: m[1], y: m[2], id: m[0] })), backgroundColor: RISK[k] + "b0", borderColor: C.card, borderWidth: 1, pointRadius: 5, pointHoverRadius: 9 }));
   const mapText = () => d.map.length < d.customers ? `Showing ${n0(d.map.length)} of ${n0(d.customers)} customers, picked at random. Click a dot to open one.` : "One dot per customer. Click a dot to open one.";
@@ -172,56 +178,62 @@ ring.set(G("level").map(g => ({ name: g.name, label: LEVEL[g.name], text: plural
     ? chartCard("Your lists over time", "Share of customers at risk in each uploaded list.", 290, () => ({ type: "line", data: { labels: H.map(x => new Date(x.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })), datasets: [{ label: "At risk", data: H.map(x => +(x.at_risk / x.customers * 100).toFixed(1)), borderColor: C.main, backgroundColor: C.main + "22", fill: true, borderWidth: 2.5, pointRadius: 5, pointHoverRadius: 8, pointBackgroundColor: C.card, pointBorderWidth: 2.5 }] },
       options: { ...bySide, plugins: { legend: { display: false }, tooltip: { callbacks: { title: x => H[x[0].dataIndex].filename, label: x => ` ${x.parsed.y}% at risk`, afterLabel: x => ` ${n0(H[x.dataIndex].at_risk)} of ${plural(H[x.dataIndex].customers, "customer")}` } } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { callback: v => v + "%" } } } } }), { size: "w6", format: v => v + "%" })
     : h("div", { class: "card w6" }, h("h2", {}, "Your lists over time"), h("p", { class: "sub" }, "Upload a new list each month and this becomes a graph of whether your risk is going up or down."), h("div", { class: "minis", style: "margin-top:18px" }, h("div", {}, h("span", {}, "First list"), h("strong", {}, H.length ? when(H[0].created_at) : "None")), h("div", {}, h("span", {}, "At risk"), h("strong", {}, H.length ? pct1(H[0].at_risk / H[0].customers) : "None"))));
+  function speak() { answer.textContent = says[dashStep] || ""; }
+  const answer = h("p", { class: "answer-line" });
   draw();
   const axisY = text => ({ beginAtZero: true, ticks: { callback: text, maxTicksLimit: 6 } });
   const bars1 = (dim, names, colors) => () => ({ type: "bar", data: { labels: G(dim).map(g => names[g.name]), datasets: [{ label: "Customers at risk", data: barValues(dim), backgroundColor: fade(dim, colors), ...barLook }] },
     options: { ...click(dim), plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => barMode === "at_risk" ? ` ${n0(c.parsed.y)} of ${n0(G(dim)[c.dataIndex].customers)} at risk` : ` ${money(c.parsed.y)} likely lost` } } }, scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: false, callback: i => { const t = names[G(dim)[i].name]; return t.length > 11 && t.startsWith("Month") ? ["Month-to-", "month"] : t; } } }, y: axisY(v => barMode === "at_risk" ? n0(v) : short(v)) } } });
-  let openFilters = () => {};
   function setBars(k) {
     barMode = k;
     for (const [r, dim] of [[contract, "contract"], [internet, "internet"]]) { r.chart.data.datasets[0].label = k === "at_risk" ? "Customers at risk" : "Likely yearly loss"; setData(r, [barValues(dim)]); }
   }
-  const cTrend = h("div", { class: "card a-trend" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "When do they leave?"), first), segments([["risk", "Risk"], ["money", "Money"]], "risk", k => { trendMode = k; drawTrend(); })), towers.el),
-    cDonut = h("div", { class: "card a-donut" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "How many may leave?"), howMany)), ring.el, key),
+  const cDonut = h("div", { class: "card a-donut" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "How many may leave?"), howMany)), ring.el, key),
     cContract = chartCard("Which contract has the most risk?", null, 250, bars1("contract", CONTRACT_NAME, Object.values(CONTRACT_COLOR)), { ref: Object.assign(contract, { format: v => barText(v) }), size: "w6", controls: segments([["at_risk", "Customers"], ["money", "Money"]], "at_risk", setBars) }),
     cInternet = chartCard("Which internet service has the most risk?", null, 250, bars1("internet", INTERNET_NAME, [C.c1, C.c1, C.c1]), { ref: Object.assign(internet, { format: v => barText(v) }), size: "w6" });
-  const cWhy = h("div", { class: "card a-why" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Why do they leave?"), whyLine)), reasons.el);
-  const cTop = h("div", { class: "card a-top" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Who should you call first?"), h("p", { class: "answer-line" }, "Biggest possible loss first.")), h("a", { href: "/customers" }, "See everyone")), deck.el, h("p", { id: "callnow" }, callsLink()));
-  // The first tab holds only what a manager needs at a glance. Everything else is on the second.
   const space = customerSpace(() => d.map, openId), cloud = customerSpace(() => d.map, openId, true);
-  const net = customerNetwork(() => d, g => { chosen.contract = selects.contract.value = g?.contract || ""; chosen.internet = selects.internet.value = g?.internet || ""; openFilters(); load(); }, () => { introAgain = true; go("/"); });
+  const net = customerNetwork(() => d, g => { chosen.contract = selects.contract.value = g?.contract || ""; chosen.internet = selects.internet.value = g?.internet || ""; load(); });
+  let flat = false;
   // Browsers without 3D get the simpler customer map in the same place.
-  const showHero = on => (net.el.isConnected ? net : cloud).show(on);
-  const startHero = async () => { const shown = intro3d && d.at_risk ? await intro3d.play(d) : false; await net.start(() => { net.el.replaceWith(cloud.el); flat = true; tryIt(); cloud.show(!hero.hidden); }, shown); if (shown) intro3d.leave(); };
-  const overview = h("div", {}, h("div", { class: "fit" }, cTrend, cDonut, cTop, cWhy));
-  const more = h("div", { class: "cards", hidden: true }, cContract, cInternet, chartCard("Do bigger bills mean more risk?", null, 340, () => ({ type: "scatter", data: { datasets: mapSets() }, options: { onClick: (_e, els) => openDot(els), onHover: pointer, animation: false, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: x => ` ${x.raw.id}: ${x.parsed.y}% chance of leaving, ${money(x.parsed.x, true)} a month` } } }, scales: { x: { title: { display: true, text: "Monthly bill" }, ticks: { callback: v => short(v) } }, y: { min: 0, max: 100, title: { display: true, text: "Chance of leaving" }, ticks: { callback: v => v + "%" } } } } }), { ref: dots, size: "w6", above: mapNote, noTable: true }),
-chartCard("How is the risk spread?", "Number of customers at each chance of leaving.", 340, () => ({ type: "bar", data: { labels: d.spread.map((_, i) => `${i * 10}-${i * 10 + 10}%`), datasets: [{ label: "Customers", data: d.spread, backgroundColor: C.main, borderRadius: 4, barPercentage: .92, categoryPercentage: .95 }] }, options: { ...bySide, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } }, y: axisY(n0) } } }), { ref: spread, size: "w6" }), diff.available && changesCard(diff), H.length > 1 && historyCard,
+  const showHero = on => (flat ? cloud : net).show(on);
+  const startHero = async () => { const shown = intro3d && d.at_risk ? await intro3d.play(d) : false; await net.start(() => { net.el.replaceWith(cloud.el); flat = true; tryIt(); if (!hero.hidden) cloud.show(true); hero.append(console3); }, shown); if (shown) intro3d.leave(); };
+  const more = h("div", { class: "cards", hidden: true }, cDonut, cContract, cInternet, chartCard("Do bigger bills mean more risk?", null, 340, () => ({ type: "scatter", data: { datasets: mapSets() }, options: { onClick: (_e, els) => openDot(els), onHover: pointer, animation: false, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: x => ` ${x.raw.id}: ${x.parsed.y}% chance of leaving, ${money(x.parsed.x, true)} a month` } } }, scales: { x: { title: { display: true, text: "Monthly bill" }, ticks: { callback: v => short(v) } }, y: { min: 0, max: 100, title: { display: true, text: "Chance of leaving" }, ticks: { callback: v => v + "%" } } } } }), { ref: dots, size: "w6", above: mapNote, noTable: true }),
+chartCard("How is the risk spread?", "Number of customers at each chance of leaving.", 340, () => ({ type: "bar", data: { labels: d.spread.map((_, i) => `${i * 10}-${i * 10 + 10}%`), datasets: [{ label: "Customers", data: d.spread, backgroundColor: C.main, borderRadius: 4, barPercentage: .92, categoryPercentage: .95 }] }, options: { ...bySide, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } }, y: axisY(n0) } } }), { ref: spread, size: "w12" }), diff.available && changesCard(diff), H.length > 1 && historyCard,
     d.recent_offers.length > 0 && h("div", { class: "card w6" }, h("div", { class: "card-head" }, h("h2", {}, "Latest offers"), h("a", { href: "/results" }, "See results")), recent),
     !diff.available && h("p", { class: "muted w12" }, "Upload a new customer list each month, and this page also shows what changed since the last one."));
-  const start = new URLSearchParams(location.search).get("view") === "3d" ? "space" : "overview";
-  const tab = segments([["overview", "Overview"], ["more", "More detail"], ["space", "Customer map"]], start, k => { overview.hidden = k !== "overview"; more.hidden = k !== "more"; hero.hidden = k !== "overview"; showHero(k === "overview"); space.show(k === "space"); });
-  const filters = h("div", { class: "filters", id: "filters", hidden: !Object.values(chosen).some(Boolean) }, field("Risk", selects.level), field("Contract", selects.contract), field("Internet", selects.internet), field("Time as a customer", selects.tenure_group), clear);
-  const filterButton = h("button", { class: "btn slim", "aria-controls": "filters", "aria-expanded": String(!filters.hidden), onclick: () => { filters.hidden = !filters.hidden; filterButton.setAttribute("aria-expanded", String(!filters.hidden)); } }, "Filters");
-  openFilters = () => { if (Object.values(chosen).some(Boolean) && filters.hidden) filterButton.click(); };
-  if (start === "space") { overview.hidden = true; waitingMounts.push(() => space.show(true)); } else net.show(true);
+  const filters = h("div", { class: "filters", id: "filters" }, field("Risk", selects.level), field("Contract", selects.contract), field("Internet", selects.internet), field("Time as a customer", selects.tenure_group));
   waitingMounts.push(startHero);
-  const hero = h("section", { class: "scene", "aria-label": "Customer groups in 3D", hidden: start === "space" }, net.el);
   /* "What if": move the slider and watch the called customers turn green in the city. */
-  let trying, asked = 0, flat = false; const said = h("p", { class: "try-says" }), count = h("output", {}, "0"), goPlan = h("a", { class: "btn main slim", href: "/planner" }, "Plan this campaign");
+  let trying, asked = 0; const said = h("p", { class: "try-says" }), count = h("output", {}, "0"), goPlan = h("a", { class: "btn main", href: "/planner" }, "Plan these calls");
   const range = h("input", { type: "range", min: 0, max: Math.max(1, d.at_risk), step: 1, value: 0, "aria-label": "Customers you call", oninput: () => { count.textContent = n0(+range.value); clearTimeout(trying); trying = setTimeout(tryIt, 90); } });
   async function tryIt() {
     const mine = ++asked, n = +range.value; goPlan.href = "/planner?calls=" + n; goPlan.hidden = !n;
-    if (!n) { net.call([]); said.textContent = flat ? "Move the slider to see what your calls could bring in." : "Move the slider. Every customer you call turns green in the city."; return; }
+    if (!n) { net.call([]); said.textContent = "Move the slider to begin."; return; }
     try { const r = await api("/api/plan", { method: "POST", body: { calls: n, budget: 1e9, acceptance_rate: .3, call_cost: 2 * (me.units_per_usd || 1) } }); if (mine !== asked) return; net.call(r.groups); goPlan.href = `/planner?calls=${n}&budget=${Math.ceil(r.offer_spend)}`;
       said.replaceChildren("About ", h("b", {}, n0(r.expected_yes)), " would say yes, and you keep about ", h("b", {}, money(Math.max(0, r.expected_value))), " a year after costs.", r.calls < n ? ` Only ${plural(r.calls, "call")} would be worth it.` : ""); } catch (e) { if (mine === asked) said.textContent = e.message; }
   }
-  const console3 = h("div", { class: "try" }, h("div", { class: "try-top" }, h("h2", {}, "What if you call them?"), h("span", {}, "Customers you call: ", count)), range, h("div", { class: "row between" }, said, goPlan), h("p", { class: "try-note" }, "A guess that 3 in 10 say yes. You can change it in the campaign planner."));
-  const showTry = () => { console3.hidden = !!(chosen.level || chosen.tenure_group || chosen.contract || chosen.internet) || !d.at_risk; if (console3.hidden && +range.value) { range.value = 0; count.textContent = "0"; tryIt(); } };
-  tryIt(); showTry(); hero.append(console3);
-  const lead = h("div", { class: "lead-in" }, h("div", {}, heading, h("p", { class: "muted" }, "See who they are, approve an offer, then call them."), h("div", { class: "row" }, h("a", { class: "btn main", href: "/customers" }, "See who they are"), h("a", { class: "btn", href: "/planner" }, "Plan a campaign"))),
-    h("dl", { class: "facts3" }, h("div", {}, h("dt", {}, "Likely yearly loss"), h("dd", {}, loss.el)), h("div", {}, h("dt", {}, "At high risk"), h("dd", {}, high.el)), h("div", {}, h("dt", {}, "Average chance"), h("dd", {}, chance.el)), kept));
-  body.append(overview, more, space.el, h("p", { style: "margin-top:26px" }, h("a", { href: "/report" }, "Print a one-page report")));
-  return h("div", { class: "board" }, lead, h("div", { class: "row between board-head" }, tab, h("div", { class: "row" }, h("span", { class: "muted" }, d.is_sample ? "Sample customers" : d.filename), filterButton)), filters, hero, body);
+  const console3 = h("div", { class: "net-side try" }, h("p", { class: "try-count" }, count, " customers called"), range, said, goPlan, h("p", { class: "try-note" }, "We assume 3 in 10 say yes. You can change this in the campaign planner."));
+  net.el.append(console3);
+  const hero = h("section", { class: "scene", "aria-label": "Customer groups in 3D" }, net.el);
+  const parts = { where: [hero], when: [segments([["risk", "Risk"], ["money", "Money"]], "risk", k => { trendMode = k; drawTrend(); }), towers.el], why: [reasons.el], who: [h("div", { class: "who-first" }, ...deck.el), h("p", { id: "callnow" }, callsLink(), h("a", { class: "btn slim", href: "/customers" }, "See everyone"))], whatif: [hero] };
+  const question = h("h2"), back = h("button", { class: "btn", type: "button", onclick: () => step(-1) }, "Back"), next = h("button", { class: "btn main", type: "button", onclick: () => step(1) });
+  const view = h("section", { class: "view" }, h("div", { class: "view-head" }, h("div", {}, question, answer), h("div", { class: "row" }, back, next)), h("div", { class: "view-body" }, ...new Set(Object.values(parts).flat())));
+  let tab = null;
+  const step = by => { const i = STEPS.findIndex(x => x[0] === dashStep) + by; tab.children[i < STEPS.length ? i : STEPS.length].click(); view.scrollIntoView({ block: "nearest" }); };
+  function open(k) {
+    const was = dashStep, i = STEPS.findIndex(x => x[0] === k), one = STEPS[i]; dashStep = k; view.hidden = !one; more.hidden = !!one; filters.hidden = !!one;
+    if (one) {
+      for (const el of new Set(Object.values(parts).flat())) el.hidden = !parts[k].includes(el);
+      question.textContent = one[2]; back.hidden = !i; next.textContent = STEPS[i + 1] ? `Next: ${STEPS[i + 1][1]}` : "More graphs"; speak();
+    }
+    if (tab) { const b = tab.children[one ? i : STEPS.length]; tab.scrollLeft = b.offsetLeft - tab.offsetLeft - 60; }
+    hero.classList.toggle("asking", k === "whatif"); showHero(k === "where" || k === "whatif"); space.show(k === "more");
+    if (k === "whatif") { if (!clear.closest("[hidden]")) clear.click(); tryIt(); } else if (was === "whatif") { asked++; net.call([]); }
+  }
+  tab = segments([...STEPS.map(([k, t]) => [k, t]), ["more", "More graphs"]], dashStep, open);
+  more.append(space.el, h("p", { class: "w12" }, h("a", { href: "/report" }, "Print a one-page report")));
+  body.append(view, more); open(dashStep);
+  return h("div", { class: "board" }, h("div", { class: "lead-in" }, heading, h("p", {}, "You could lose about ", loss.el, " a year.", kept)), h("div", { class: "board-head" }, tab), showing, filters, body);
 }
 
 /* ---------- Churn prediction ---------- */

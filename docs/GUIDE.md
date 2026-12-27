@@ -28,7 +28,7 @@ uvicorn src.app:app --port 8000
 
 | Screen | What it is for |
 | :--- | :--- |
-| Dashboard | Key numbers, main graphs and who to call first. Click a graph or use Filters and everything updates. The More detail tab has risk by contract and internet type, the customer map, past lists and latest offers |
+| Dashboard | One question at a time: Where, When, Why, Who to call and What if. Use Next, or click a tab. Click a group or a bar to see only those customers. The More graphs tab has filters, risk by contract and internet type, the customer map, past lists and latest offers |
 | Customers at risk | A ranked list with the reasons, a suggested offer and an approve button. "Newly at risk" shows people who were low risk in your last list |
 | Call queue | One customer at a time: the offer, what to say, and how the call went. Notes, call-back days and Undo are included |
 | Company trends | A moving flow from contract to internet service to risk, the results of each service, what older and newer customers use, and month-by-month changes |
@@ -45,7 +45,7 @@ Every graph has a "Show the numbers" table. The dashboard has no month-by-month 
 
 Press Ctrl+K on any page to find a customer.
 
-**Comparing two lists.** When both lists have customer IDs, the dashboard's More detail tab shows who became a risk, who is safe again, and who is no longer listed. Someone who is no longer listed may have left, or may just be missing from the file.
+**Comparing two lists.** When both lists have customer IDs, the dashboard's More graphs tab shows who became a risk, who is safe again, and who is no longer listed. Someone who is no longer listed may have left, or may just be missing from the file.
 
 Approving an offer adds the customer to the call queue. Call-backs that are due come first, then the customers with the most money at stake. TelcoPulse does not send messages to customers. A CRM can read approved offers from `GET /api/offers`.
 

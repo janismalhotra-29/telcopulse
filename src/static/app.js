@@ -75,6 +75,7 @@ document.addEventListener("click", e => {
 });
 addEventListener("popstate", () => render());
 
+let menuOpen = false;
 function drawBar(waiting) {
   const here = location.pathname;
   const link = p => h("a", { href: p, "aria-current": here === p && "page" }, icon(p), h("span", {}, PAGES[p][0]), p === "/calls" && waiting ? h("b", { title: `${plural(waiting, "call")} to make` }, n0(waiting)) : "");
@@ -82,12 +83,13 @@ function drawBar(waiting) {
   document.body.classList.remove("menu");
   bar.hidden = topBar.hidden = false;
   const toStart = () => { introAgain = true; };  // The link itself then opens the dashboard, which plays the start page first.
+  const others = ["/trends", "/check", "/analytics", ...(me.role === "admin" ? ["/model", "/monitoring", "/admin"] : [])];
+  const rest = h("div", { id: "more-pages", hidden: !(menuOpen || others.includes(here)) }, others.map(link), champion && h("a", { class: "champion", href: "/model" }, h("strong", {}, "Model in use"), h("span", {}, champion.algorithm), h("span", {}, `ROC-AUC ${pct1(champion.metrics.roc_auc)}`)));
+  const moreButton = h("button", { class: "more-pages", type: "button", "aria-controls": "more-pages", "aria-expanded": String(!rest.hidden), onclick: () => { menuOpen = rest.hidden; rest.hidden = !menuOpen; moreButton.setAttribute("aria-expanded", String(menuOpen)); } }, "More pages");
   bar.replaceChildren(h("a", { class: "logo", href: "/", title: "Go to the start page", onclick: toStart }, bars(), h("span", {}, "TelcoPulse", h("small", {}, "Customer retention"))),
     h("nav", { "aria-label": "Main" }, h("a", { href: "/", onclick: toStart }, icon("start"), h("span", {}, "Start page")), ["/"].map(link)),
-    h("nav", { "aria-label": "Daily work" }, h("p", {}, "Daily work"), ["/customers", "/calls", "/planner", "/results"].map(link)),
-    h("nav", { "aria-label": "Learn more" }, h("p", {}, "Learn more"), ["/trends", "/check", "/analytics"].map(link)),
-    me.role === "admin" && h("nav", { "aria-label": "System" }, h("p", {}, "System"), ["/model", "/monitoring", "/admin"].map(link)),
-    champion && h("a", { class: "champion", href: "/model" }, h("strong", {}, "Model in use"), h("span", {}, champion.algorithm), h("span", {}, `ROC-AUC ${pct1(champion.metrics.roc_auc)}`)));
+    h("nav", { "aria-label": "Daily work" }, ["/customers", "/calls", "/planner", "/results"].map(link)),
+    h("nav", { "aria-label": "More pages" }, moreButton, rest));
   topBar.replaceChildren(h("button", { class: "burger", "aria-label": "Open the menu", onclick: () => document.body.classList.toggle("menu") }, h("i"), h("i"), h("i")),
     h("strong", {}, (PAGES[here] || PAGES["/"])[0]),
     h("div", { class: "who" }, h("button", { class: "round", "aria-label": "Find a customer", title: "Find a customer (Ctrl+K)", onclick: openSearch }, icon("find")), h("button", { class: "round", "aria-label": document.documentElement.dataset.theme === "dark" ? "Use light colours" : "Use dark colours", title: "Light or dark", onclick: () => { setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true); render(); } }, icon("theme")),

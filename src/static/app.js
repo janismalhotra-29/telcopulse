@@ -83,13 +83,14 @@ function drawBar(waiting) {
   document.body.classList.remove("menu");
   bar.hidden = topBar.hidden = false;
   const toStart = () => { introAgain = true; };  // The link itself then opens the dashboard, which plays the start page first.
-  const others = ["/trends", "/check", "/analytics", ...(me.role === "admin" ? ["/model", "/monitoring", "/admin"] : [])];
+  const others = me.role === "admin" ? ["/model", "/monitoring", "/admin"] : [];
   const rest = h("div", { id: "more-pages", hidden: !(menuOpen || others.includes(here)) }, others.map(link), champion && h("a", { class: "champion", href: "/model" }, h("strong", {}, "Model in use"), h("span", {}, champion.algorithm), h("span", {}, `ROC-AUC ${pct1(champion.metrics.roc_auc)}`)));
-  const moreButton = h("button", { class: "more-pages", type: "button", "aria-controls": "more-pages", "aria-expanded": String(!rest.hidden), onclick: () => { menuOpen = rest.hidden; rest.hidden = !menuOpen; moreButton.setAttribute("aria-expanded", String(menuOpen)); } }, "More pages");
+  const moreButton = h("button", { class: "more-pages", type: "button", "aria-controls": "more-pages", "aria-expanded": String(!rest.hidden), onclick: () => { menuOpen = rest.hidden; rest.hidden = !menuOpen; moreButton.setAttribute("aria-expanded", String(menuOpen)); } }, "Model and settings");
   bar.replaceChildren(h("a", { class: "logo", href: "/", title: "Go to the start page", onclick: toStart }, bars(), h("span", {}, "TelcoPulse", h("small", {}, "Customer retention"))),
     h("nav", { "aria-label": "Main" }, h("a", { href: "/", onclick: toStart }, icon("start"), h("span", {}, "Start page")), ["/"].map(link)),
-    h("nav", { "aria-label": "Daily work" }, ["/customers", "/calls", "/planner", "/results"].map(link)),
-    h("nav", { "aria-label": "More pages" }, moreButton, rest));
+    h("nav", { "aria-label": "Daily work" }, h("button", { type: "button", onclick: openUpload }, icon("upload"), h("span", {}, "Upload your CSV")), ["/check", "/customers", "/calls", "/planner", "/results"].map(link)),
+    h("nav", { "aria-label": "Graphs" }, ["/trends", "/analytics"].map(link)),
+    others.length > 0 && h("nav", { "aria-label": "Model and settings" }, moreButton, rest));
   topBar.replaceChildren(h("button", { class: "burger", "aria-label": "Open the menu", onclick: () => document.body.classList.toggle("menu") }, h("i"), h("i"), h("i")),
     h("strong", {}, (PAGES[here] || PAGES["/"])[0]),
     h("div", { class: "who" }, h("button", { class: "round", "aria-label": "Find a customer", title: "Find a customer (Ctrl+K)", onclick: openSearch }, icon("find")), h("button", { class: "round", "aria-label": document.documentElement.dataset.theme === "dark" ? "Use light colours" : "Use dark colours", title: "Light or dark", onclick: () => { setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true); render(); } }, icon("theme")),
@@ -97,6 +98,12 @@ function drawBar(waiting) {
       me.demo || me.testing ? h("span", { class: "chip" }, me.demo ? "Live demo" : "Testing mode") : [h("span", {}, me.username), h("button", { class: "link", onclick: signOut }, "Sign out")]));
 }
 function openUpload() {
+  document.body.classList.remove("menu");
+  if (me.demo) {  // The public website never takes in customer files.
+    panel.replaceChildren(h("div", { class: "panel stack", style: "--gap:24px" }, h("div", { class: "row between" }, h("h2", { id: "panel-title" }, "Upload your CSV"), h("button", { class: "btn slim", onclick: () => panel.close() }, "Close")),
+      h("p", {}, "Uploading is off on this public website, so nobody can put real customer details here. It works when you run TelcoPulse on your own computer."), h("div", { class: "row" }, h("button", { class: "btn main", onclick: () => { panel.close(); go("/check"); } }, "Check one customer instead")), columnsHelp()));
+    return panel.showModal();
+  }
   panel.replaceChildren(h("div", { class: "panel stack", style: "--gap:24px" }, h("div", { class: "row between" }, h("h2", { id: "panel-title" }, "Upload customers"), h("button", { class: "btn slim", onclick: () => panel.close() }, "Close")),
     uploader(d => { panel.close(); go("/"); uploadSummary(d); }), columnsHelp()));
   panel.showModal();

@@ -8,7 +8,7 @@ const saved = (k, v) => { try { return v === undefined ? localStorage.getItem("t
 const groupName = g => `${CONTRACT_NAME[g.contract]}, ${INTERNET_NAME[g.internet].toLowerCase().replace("dsl", "DSL")}`;
 const tone = g => { const s = g.at_risk / g.customers; return s >= .5 ? "HIGH" : s >= .1 ? "MEDIUM" : "LOW"; };  // From the share of the group that may leave.
 // Every group has its own colour. Bright red and yellow buildings are kept for customers who may leave, and green for customers you called.
-const HUES = { "Month-to-month": ["#d8432f", "#f08c3a", "#ee86b7"], "One year": ["#a88bf0", "#5f9ff5", "#4fc9e8"], "Two year": ["#cbb07f", "#efe7df", "#b3a4c9"] };
+const HUES = { "Month-to-month": ["#d8432f", "#f08c3a", "#ea8fa6"], "One year": ["#c98aa0", "#e6b9a6", "#d2a08c"], "Two year": ["#d6b67c", "#efe7df", "#b8a196"] };
 const hueOf = g => HUES[g.contract][["Fiber optic", "DSL", "No"].indexOf(g.internet)];
 // Where each group stands around the tower, in the order of the contract and internet names. The gap at the back keeps the tower clear.
 const STAND = [1.32, 2.2, 2.92, 3.55, 4.13, 5.25, 5.82, 6.4, 6.98];
@@ -33,13 +33,13 @@ async function buildScene() {
   const paint = (w, ht, draw) => { const c = document.createElement("canvas"); c.width = w; c.height = ht; draw(c.getContext("2d")); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
   const sky = new T.Mesh(new T.SphereGeometry(75, 32, 32), new T.MeshBasicMaterial({ side: T.BackSide, fog: false, toneMapped: false, map: paint(4, 512, g => { const r = g.createLinearGradient(0, 0, 0, 512); r.addColorStop(0, "#14090d"); r.addColorStop(.3, "#1e0f15"); r.addColorStop(.43, "#43202a"); r.addColorStop(.5, "#9a4f48"); r.addColorStop(.52, "#6b343a"); r.addColorStop(1, "#1a0e13"); g.fillStyle = r; g.fillRect(0, 0, 4, 512); }) })); world.add(sky);
   const pool = new T.Mesh(new T.PlaneGeometry(26, 26), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending, map: paint(256, 256, g => { const r = g.createRadialGradient(128, 128, 0, 128, 128, 128); r.addColorStop(0, "#ff8a48"); r.addColorStop(.3, "#8a3a1e"); r.addColorStop(.65, "#2a100a"); r.addColorStop(1, "#000"); g.fillStyle = r; g.fillRect(0, 0, 256, 256); }) })); pool.rotation.x = -Math.PI / 2; pool.position.y = .02; world.add(pool);
-  const dusk = new T.Color(0x7a3f42), night = new T.Color(NET.night), pale = new T.Color(NET.low), dim = new T.Color(0x6d5c60);
+  const dusk = new T.Color(0x7a3f42), night = new T.Color(NET.night), coal = new T.Color(0x161315), pale = new T.Color(NET.low), dim = new T.Color(0x6d5c60);
 
   // Windows. The pattern repeats by height, so tall buildings get more floors instead of stretched ones.
   const glass = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 64, 64); g.fillStyle = "#7d6a6c"; g.fillRect(15, 20, 34, 27); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; t.colorSpace = T.SRGBColorSpace; return t; })();
   for (const k of ["HIGH", "MEDIUM", "LOW", "CALLED"]) { M[k].map = M[k].emissiveMap = glass; M[k].onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n#ifdef USE_INSTANCING\nvMapUv = normal.y > .5 ? vec2(0.) : vec2(uv.x * 2., (position.y + .5) * instanceMatrix[1][1] * 3.4);\n#ifdef USE_EMISSIVEMAP\nvEmissiveMapUv = vMapUv;\n#endif\n#endif"); }; }
   // Faint rings and spokes on the ground, like a coverage map.
-  for (const r of [4.2, 7.3, 10.6, 14.2]) { const o = new T.Mesh(new T.TorusGeometry(r, .014, 4, 128), new T.MeshBasicMaterial({ color: 0x6d4651 })); o.rotation.x = Math.PI / 2; o.position.y = .012; world.add(o); }
+  const rings = []; for (const r of [4.2, 7.3, 10.6, 14.2]) { const o = new T.Mesh(new T.TorusGeometry(r, .014, 4, 128), new T.MeshBasicMaterial({ color: 0x6d4651 })); rings.push(o.material); o.rotation.x = Math.PI / 2; o.position.y = .012; world.add(o); }
 
   // At dusk the windows light up.
   M.LOW.emissive.set(0xffc27a); M.LOW.emissiveMap = paint(64, 64, g => { g.fillStyle = "#000"; g.fillRect(0, 0, 64, 64); g.fillStyle = "#fff"; g.fillRect(15, 20, 34, 27); }); M.LOW.emissiveMap.wrapS = M.LOW.emissiveMap.wrapT = T.RepeatWrapping; M.LOW.emissiveIntensity = 0;
@@ -96,7 +96,10 @@ async function buildScene() {
   renderer.shadowMap.autoUpdate = false;
   function look(side) {
     const home = tall ? Math.max(30, 24.3 * H / W) : shot ? 25.5 + Math.max(0, 2.02 - (W - side) / H) * 11.5 : 25.6 + Math.max(0, 1.6 - W / H) * 9, s = shot, far = s ? home + (s.far * (tall ? 1.3 : 1) - home) * s.film : home, k = s ? s.film : 0, dark = s ? s.dark : 0;
-    sky.visible = pool.visible = !!s; pool.material.opacity = .2 + .6 * dark; sky.material.color.setScalar(.35 + .65 * dark); world.fog.color.copy(night).lerp(dusk, dark); world.fog.near = (tall ? 40 : 30) * (1 - k) + 14 * k; world.fog.far = (tall ? 75 : 58) * (1 - k) + 60 * k;
+    sky.visible = pool.visible = !!s; pool.material.opacity = .2 + .6 * dark; sky.material.color.setScalar(.35 + .65 * dark); 
+    // In the dark theme the dashboard's city stands on charcoal, not maroon. The start page keeps its own colours.
+    const calm = !s && document.documentElement.dataset.theme === "dark", back = calm ? coal : night; renderer.setClearColor(back); M.floor.color.set(calm ? 0x25282f : NET.floor); M.plate.color.set(calm ? 0x383a42 : NET.plate); for (const r of rings) r.color.set(calm ? 0x55555c : 0x6d4651);
+    world.fog.color.copy(back).lerp(dusk, dark); world.fog.near = (tall ? 40 : 30) * (1 - k) + 14 * k; world.fog.far = (tall ? 75 : 58) * (1 - k) + 60 * k;
     sun.intensity = 3.1 - 2.1 * dark; air.intensity = 1.15 - .55 * dark; warm.intensity = 26 + 60 * dark; warm.distance = 9 + 8 * dark; M.LOW.emissiveIntensity = dark * 1.1;
     M.LOW.color.copy(pale).lerp(dim, s ? s.focus : 0); M.HIGH.emissiveIntensity = .55 + (s ? s.focus * (.35 + .3 * Math.sin(s.time * 3.2)) : 0);
     if (s) { yaw = s.yaw; tilt = s.tilt; }

@@ -2,7 +2,7 @@
 // The pages with graphs. Every number comes from the API; none are written here.
 const THEMES = {
   light: { HIGH: "#c0392b", MEDIUM: "#d98a1f", LOW: "#2f8a63", c1: "#8f2440", c2: "#c07f1e", c3: "#1779ad", main: "#7a1f35", mute: "#c9aab3", grid: "#ece7ea", text: "#665a61", ink: "#2a1d24", card: "#ffffff" },
-  dark: { HIGH: "#ff5d62", MEDIUM: "#f3b341", LOW: "#2fb39b", c1: "#ff9b85", c2: "#e0a63a", c3: "#6cb6e0", main: "#ff9b85", mute: "#7a5560", grid: "#4a2b36", text: "#d3bcc4", ink: "#fbf3f5", card: "#2b1720" } };
+  dark: { HIGH: "#ff6a66", MEDIUM: "#f0b445", LOW: "#45b588", c1: "#ff9b85", c2: "#e0a63a", c3: "#b9aaa6", main: "#ff9b85", mute: "#6b5a5f", grid: "#3b3134", text: "#bdb1b4", ink: "#f5f0f0", card: "#231c1f" } };
 const C = {}, RISK = {}, CONTRACT_COLOR = {};
 function setTheme(name, save) {
   document.documentElement.dataset.theme = name;
@@ -21,7 +21,7 @@ const short = v => (v < 0 ? "-" : "") + me.currency + Intl.NumberFormat(undefine
 
 /* ---------- Icons ---------- */
 const ICONS = {
-  start: "M3 11l9-8 9 8M5 9.5V20h5v-6h4v6h5V9.5",
+  upload: "M12 16V4M7 9l5-5 5 5M4 16v4h16v-4", start: "M3 11l9-8 9 8M5 9.5V20h5v-6h4v6h5V9.5",
   "/planner": "M12 2v4M12 18v4M2 12h4M18 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", theme: "M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z",
   "/": "M3 3h8v10H3zM13 3h8v6h-8zM13 11h8v10h-8zM3 15h8v6H3z", "/customers": "M5 3h4l2 5-3 2a11 11 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z",
   "/trends": "M3 6c6 0 8 12 18 12M3 18c6 0 8-12 18-12M3 12h18", "/calls": "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01", find: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4",
@@ -261,7 +261,7 @@ async function predictionPage() {
     } catch (e) { if (mine === turn) problem.replaceChildren(errorBox(e)); }
   }
   waitingMounts.push(() => run());
-  const page = h("div", {}, h("h1", {}, "Will this customer leave?"), h("div", { style: "margin-top:12px" }, problem),
+  const page = h("div", {}, h("div", { class: "row between" }, h("h1", {}, "Will this customer leave?"), h("button", { class: "btn", type: "button", onclick: openUpload }, "Check a whole list")), h("div", { style: "margin-top:12px" }, problem),
     h("div", { class: "cards", style: "margin-top:16px" }, form,
       h("div", { class: "card w5 stack" }, h("h2", {}, "Result"), plot(230, "Chance of leaving", () => ({ type: "doughnut", data: { labels: ["Leaves", "Stays"], datasets: [{ data: [0, 1], backgroundColor: [RISK.LOW, C.grid], borderWidth: 0, borderRadius: 6 }] }, options: { cutout: "80%", rotation: -135, circumference: 270, plugins: { legend: { display: false }, tooltip: { enabled: false } } } }), gauge, middle), money1)),
     h("div", { class: "cards" }, chartCard("What drives this result", "Red pushes towards leaving, green towards staying. Longer means stronger.", 300, () => ({ type: "bar", data: { labels: [], datasets: [{ label: "Strength (SHAP value)", data: [], borderRadius: 4, maxBarThickness: 24 }] }, options: { indexAxis: "y", plugins: { legend: { display: false }, tooltip: { callbacks: { title: x => [].concat(x[0].label).join(" ").replace(/,/g, " "), label: x => ` ${x.parsed.x > 0 ? "Raises" : "Lowers"} the risk (${x.parsed.x.toFixed(2)})` } } }, scales: { x: { ticks: { maxTicksLimit: 6 } }, y: { grid: { display: false }, ticks: { autoSkip: false } } } } }), { ref: drivers, size: "w7", format: v => v.toFixed(2) }),

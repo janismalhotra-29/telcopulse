@@ -107,7 +107,7 @@ async function buildScene() {
     turn(dx, dy) { aim.yaw = Math.max(-1.1, Math.min(1.1, aim.yaw - dx * .005)); aim.tilt = Math.max(.32, Math.min(1.25, aim.tilt + dy * .004)); }, home() { aim = { yaw: 0, tilt: .72 }; },
     /* How far the call has travelled. Each building turns green when the ring reaches it. */
     ring(r) { reach = r; wall.visible = r > 2.3 && r < 17; wall.scale.set(r, 1.5, r); wall.position.y = .75; wall.material.opacity = Math.max(0, Math.min(1, (17 - r) / 6)); for (const p of places) if (p.g.called && Math.hypot(p.x, p.z) < r) p.edge.material.color.set(0x35b98c); grow(); },
-    screen(p) { at.set(p.x, p.top + .45, p.z).project(camera); return { x: (at.x + 1) / 2 * W, y: (1 - at.y) / 2 * H }; },
+    screen(p) { at.set(p.x, p.top + .45, p.z).project(camera); return { x: (at.x + 1) / 2 * W, y: (1 - at.y) / 2 * H, z: at.z }; },
     pick(x, y) { mouse.set(x / W * 2 - 1, 1 - y / H * 2); ray.setFromCamera(mouse, camera); return ray.intersectObjects(places.map(p => p.target))[0]?.object.userData.group || null; },
     film(s) { shot = s; pace = s ? 4 : 1.5; if (!s) { yaw = swing = 0; tilt = aim.tilt; } },
     mark(g) { for (const p of places) p.edge.scale.set(p.size + (p.g === g ? .3 : .09), p.g === g ? .1 : .07, p.size + (p.g === g ? .3 : .09)); },

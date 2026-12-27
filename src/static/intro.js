@@ -38,14 +38,22 @@ function openIntro() {
   function say(i) { if (i === now) return; now = i; if (called && i < 3) { called = false; reach = -1; refill(); }
     ring.hidden = i < 3 || !plan || called; enter.classList.toggle("light", ring.hidden); enter.classList.toggle("ghost", !ring.hidden); if (called) i = 4;
     [...steps.children].forEach((b, k) => b.setAttribute("aria-current", String(k === Math.min(3, i)))); hint.textContent = i >= SCENES.length - 1 ? "Keep scrolling to go inside" : "Scroll down"; text.replaceChildren(h("h1", {}, words[i][0]), h("p", {}, words[i][1])); }
+  const box4 = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
   function paint(step) {
     S.film(shotAt(time, star)); if (called && reach < 18) { reach = Math.min(18, reach + step * 6); S.ring(reach); }
     say(SCENES.findLastIndex(s => s <= time)); S.draw(clock, step, side(), false);
     [...steps.children].forEach((b, i) => { b.firstChild.style.transform = `scaleY(${Math.max(0, Math.min(1, (time - SCENES[i]) / ((SCENES[i + 1] ?? LAST) - SCENES[i])))})`; });
     const near = Math.max(0, Math.min(1, (4 - time) / 1.2)); pass.style.opacity = near;
     if (near && star.g) { const s = S.screen({ ...star, top: star.top - .5 }), up = Math.max(pass.offsetHeight + (W > 1000 ? 24 : 72), Math.min(s.y - 44, H * .5)); pass.style.transform = `translate(${Math.min(W - pass.offsetWidth - 12, s.x)}px,${up}px) translateY(-100%)`; pass.style.setProperty("--pole", `${Math.max(0, s.y - up)}px`); }
-    const show = Math.max(0, Math.min(1, (time - 10.5) / 1.2)); labels.style.opacity = show;
-    if (show) for (const { el, p, half, b } of tags) { if (called && p.g.called && !el.done && Math.hypot(p.x, p.z) < reach) { el.done = true; b.className = "CALLED"; b.textContent = `${n0(p.g.called)} called`; } const s = S.screen(p); el.style.transform = `translate(${Math.min(W - half, Math.max(side() ? side() + half - 40 : half, s.x))}px,${s.y}px) translate(-50%,-100%)`; }
+    // Every group has its own card. A card waits when it would leave the screen or cover one for a group with more customers at risk.
+    const taken = [], first = near && S.screen(star); if (near) taken.push(box4(pass));  // Nothing covers the first customer.
+    const left = side() ? side() - 10 : 8;
+    for (const t of tags) {
+      const { el, p, b } = t, s = S.screen(p), x = Math.min(W - t.w - 8, Math.max(left, s.x - 14)), y = s.y - t.high - 12, spot = [x, y, x + t.w, y + t.high];
+      if (called && p.g.called && !t.done && Math.hypot(p.x, p.z) < reach) { t.done = true; el.className = "CALLED"; b.textContent = n0(p.g.called); el.lastChild.firstChild.textContent = "called"; }
+      const fits = s.z < 1 && Math.abs(x - s.x + 14) < 80 && y > (W > 1000 ? 12 : 66) && y < H - (W > 1000 ? 90 : H * .42) && !(near && (W <= 1000 || Math.abs(s.x - first.x) < H * .4)) && !taken.some(o => spot[0] < o[2] + 6 && spot[2] > o[0] - 6 && spot[1] < o[3] + 6 && spot[3] > o[1] - 6);
+      if (fits) taken.push(spot); el.style.opacity = fits ? 1 : 0; el.style.transform = `translate(${x}px,${y}px)`; el.style.setProperty("--pole", `${Math.max(0, Math.min(t.w - 14, s.x - x))}px`);
+    }
   }
   function tick(t) {
     frame = 0; if (over) return;
@@ -89,7 +97,7 @@ function openIntro() {
       stage.append(S.canvas); S.canvas.onpointerdown = S.canvas.onpointermove = S.canvas.onpointerup = S.canvas.onpointerleave = null; S.canvas.style.cursor = ""; W = pin.clientWidth; H = pin.clientHeight; S.size(W, H);
       refill = ringing => { const calls = called && plan ? Object.fromEntries(plan.groups.map(([a, b, n]) => [a + b, n])) : {}; S.film(shotAt(time, star));
         S.populate(N.groups.map(g => ({ ...g, called: calls[g.contract + g.internet] || 0 })), d.cuts, !calmMotion && time < 4 && !started, N.per_block, ringing === true); started = true;
-        star = S.places().find(p => first && p.g.contract === first.details.Contract && p.g.internet === first.details.InternetService) || S.places()[0]; const a = Math.atan2(star.x, star.z); SHOTS[0][1] = a + .4; SHOTS[1][1] = a * .6; tags = S.places().filter(p => p.g.at_risk).map(p => ({ p, el: h("span", {}, h("span", {}, groupName(p.g)), h("b", { class: tone(p.g) }, `${n0(p.g.at_risk)} at risk`)) })); labels.replaceChildren(...tags.map(t => t.el)); for (const t of tags) { t.half = t.el.offsetWidth / 2 + 6; t.b = t.el.lastChild; } };
+        star = S.places().find(p => first && p.g.contract === first.details.Contract && p.g.internet === first.details.InternetService) || S.places()[0]; const a = Math.atan2(star.x, star.z); SHOTS[0][1] = a + .4; SHOTS[1][1] = a * .6; tags = S.places().filter(p => p.g.at_risk).sort((a, b) => b.g.at_risk - a.g.at_risk).map(p => ({ p, el: h("span", { class: tone(p.g) }, h("b", {}, pct(p.g.at_risk / p.g.customers)), h("span", {}, h("span", {}, "may leave"), h("small", {}, groupName(p.g)))) })); labels.replaceChildren(...tags.map(t => t.el)); for (const t of tags) { t.w = t.el.offsetWidth; t.high = t.el.offsetHeight; t.b = t.el.firstChild; } };
       refill(); paint(.001); box.classList.add("ready"); wake();
       return new Promise(r => { done = r; if (early) finish(); });
     },

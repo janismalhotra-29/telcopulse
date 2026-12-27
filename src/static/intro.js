@@ -45,14 +45,16 @@ function openIntro() {
     [...steps.children].forEach((b, i) => { b.firstChild.style.transform = `scaleY(${Math.max(0, Math.min(1, (time - SCENES[i]) / ((SCENES[i + 1] ?? LAST) - SCENES[i])))})`; });
     const near = Math.max(0, Math.min(1, (time - 2.8) / .8, (7.4 - time) / .8)); pass.style.opacity = near;
     if (near && star.g) { const s = S.screen({ ...star, top: star.top - .5 }), up = Math.max(pass.offsetHeight + (W > 1000 ? 24 : 72), Math.min(s.y - 44, H * .5)); pass.style.transform = `translate(${Math.min(W - pass.offsetWidth - 12, s.x)}px,${up}px) translateY(-100%)`; pass.style.setProperty("--pole", `${Math.max(0, s.y - up)}px`); }
-    // Every group has its own card. A card waits when it would leave the screen or cover one for a group with more customers at risk.
-    const taken = [], first = near && S.screen(star); if (near) taken.push(box4(pass));  // Nothing covers the first customer.
-    const left = side() ? side() - 10 : 8;
+    layTags(near);
+  }
+  /* Every block has its number and name in plain text on the empty floor beside it: below the front blocks, above the back ones. Nothing is covered. */
+  function layTags(near) {
+    const { yaw, tilt } = shotAt(time, star), left = side() ? side() - 10 : 4;
     for (const t of tags) {
-      const { el, p, b } = t, s = S.screen(p), x = Math.min(W - t.w - 8, Math.max(left, s.x - 14)), y = s.y - t.high - 12, spot = [x, y, x + t.w, y + t.high];
-      if (called && p.g.called && !t.done && Math.hypot(p.x, p.z) < reach) { t.done = true; el.className = "CALLED"; b.textContent = n0(p.g.called); el.lastChild.firstChild.textContent = "called"; }
-      const fits = time > 3 && s.z < 1 && Math.abs(x - s.x + 14) < 80 && y > (W > 1000 ? 12 : 66) && y < H - (W > 1000 ? 90 : H * .42) && !(near && (W <= 1000 || Math.abs(s.x - first.x) < H * .4)) && !taken.some(o => spot[0] < o[2] + 6 && spot[2] > o[0] - 6 && spot[1] < o[3] + 6 && spot[3] > o[1] - 6);
-      if (fits) taken.push(spot); el.style.opacity = fits ? 1 : 0; el.style.transform = `translate(${x}px,${y}px)`; el.style.setProperty("--pole", `${Math.max(0, Math.min(t.w - 14, s.x - x))}px`);
+      const { el, p, b } = t, front = p.z > 1, s = front ? S.screen({ x: p.x + Math.sin(yaw) * p.size / 2, z: p.z + Math.cos(yaw) * p.size / 2, top: -.45 }) : S.screen({ x: p.x - Math.sin(yaw) * p.size * .4, z: p.z - Math.cos(yaw) * p.size * .4, top: Math.min(p.top, .9) - .3 });
+      const x = Math.max(left, Math.min(W - t.w - 6, s.x - t.w / 2 + p.x * (W > 1000 ? 2 : .5))), y = front ? s.y + 10 : s.y - t.high - 4, clear = time > 3 && s.z < 1 && s.x > left && s.x < W - 10 && y > 4 && y < H - (W > 1000 ? 60 : H * .42) && (p.z > 5 || tilt > .4) && !(near && (p === star || W <= 1000));
+      if (called && p.g.called && !t.done && Math.hypot(p.x, p.z) < reach) { t.done = true; el.classList.add("CALLED"); b.textContent = `${n0(p.g.called)} called`; t.w = el.offsetWidth; }
+      el.style.opacity = clear ? 1 : 0; el.style.transform = `translate(${x}px,${y}px)`;
     }
   }
   function tick(t) {
@@ -89,15 +91,15 @@ function openIntro() {
       S = scene3d; const N = d.network, top = [...N.groups].sort((a, b) => b.at_risk - a.at_risk)[0];
       const first = d.top[0]; words = [["TelcoPulse", "Shows a telecom company which customers to call, and what to offer them."],
         ["This customer needs a call", "TelcoPulse finds people like this early, while there is still time to help."],
-        [d.at_risk > 1 ? `${plural(d.at_risk - 1, "other")} ${d.at_risk > 2 ? "need" : "needs"} one too` : "The rest are doing fine", `Every building is ${plural(N.per_block, "customer")}. The red ones come first.`],
+        [d.at_risk > 1 ? `${plural(d.at_risk - 1, "other")} ${d.at_risk > 2 ? "need" : "needs"} one too` : "The rest are doing fine", `Every building is ${plural(N.per_block, "customer")}. The numbers show how many may leave.`],
         ["One call can help", "Go inside to see who to call first, and what to offer."]];
       if (first) pass.replaceChildren(h("span", { class: "pass-top" }, h("i", { class: "chip-gold" }), h("b", {}, who(first))), h("span", { class: "pass-mid" }, h("strong", {}, pct(first.prob)), " chance of leaving"), h("span", { class: "pass-end" }, h("span", {}, `Customer for ${plural(first.tenure, "month")}`), h("span", {}, groupName({ contract: first.details.Contract, internet: first.details.InternetService }))));
-      api("/api/plan", { method: "POST", body: { calls: d.at_risk, budget: 1e9, acceptance_rate: .3, call_cost: 2 * (me.units_per_usd || 1) } }).then(r => { if (!r.calls || over) return; plan = r; words[3][1] = `Press the button to see what happens when you call ${r.calls === 1 ? "this customer" : `all ${n0(r.calls)}`}.`; words[4] = [`About ${n0(r.expected_yes)} would stay`, "That is if 3 in 10 say yes. Go inside to see who to call first."]; if (now === 3) { now = -1; wake(); } }, () => {});
+      api("/api/plan", { method: "POST", body: { calls: d.at_risk, budget: 1e9, acceptance_rate: .3, call_cost: 2 * (me.units_per_usd || 1) } }).then(r => { if (!r.calls || over) return; plan = r; words[3][1] = `Press the button to see what happens when you call ${r.calls === 1 ? "this customer" : `all ${n0(r.calls)}`}.`; words[4] = [`About ${n0(r.expected_yes)} would stay`, "That is if 3 in 10 say yes. Green shows who you called."]; if (now === 3) { now = -1; wake(); } }, () => {});
       steps.replaceChildren(...words.map((w, i) => h("button", { type: "button", "aria-label": `Part ${i + 1}: ${w[0]}`, onclick: () => { auto = false; box.scrollTo({ top: (box.scrollHeight - box.clientHeight) * .88 * (i === SCENES.length - 1 ? 1 : (SCENES[i] + (i ? 1.6 : 0)) / LAST), behavior: calmMotion ? "auto" : "smooth" }); } }, h("i"))));
       stage.append(S.canvas); S.canvas.onpointerdown = S.canvas.onpointermove = S.canvas.onpointerup = S.canvas.onpointerleave = null; S.canvas.style.cursor = ""; W = pin.clientWidth; H = pin.clientHeight; S.size(W, H);
       refill = ringing => { const calls = called && plan ? Object.fromEntries(plan.groups.map(([a, b, n]) => [a + b, n])) : {}; S.film(shotAt(time, star));
         S.populate(N.groups.map(g => ({ ...g, called: calls[g.contract + g.internet] || 0 })), d.cuts, !calmMotion && time < 4 && !started, N.per_block, ringing === true); started = true;
-        star = S.places().find(p => first && p.g.contract === first.details.Contract && p.g.internet === first.details.InternetService) || S.places()[0]; const a = Math.atan2(star.x, star.z); SHOTS[1][1] = a + .4; tags = S.places().filter(p => p.g.at_risk).sort((a, b) => b.g.at_risk - a.g.at_risk).map(p => ({ p, el: h("span", { class: tone(p.g) }, h("b", {}, pct(p.g.at_risk / p.g.customers)), h("span", {}, h("span", {}, "may leave"), h("small", {}, groupName(p.g)))) })); labels.replaceChildren(...tags.map(t => t.el)); for (const t of tags) { t.w = t.el.offsetWidth; t.high = t.el.offsetHeight; t.b = t.el.firstChild; } };
+        star = S.places().find(p => first && p.g.contract === first.details.Contract && p.g.internet === first.details.InternetService) || S.places()[0]; const a = Math.atan2(star.x, star.z); SHOTS[1][1] = a + .4; tags = S.places().sort((a, b) => b.g.at_risk - a.g.at_risk).map(p => ({ p, el: h("span", { style: `--hue:${p.g.contract === "Month-to-month" && p.g.internet === "Fiber optic" ? "#ff7a6b" : hueOf(p.g)}` }, h("b", {}, pct(p.g.at_risk / p.g.customers)), h("span", {}, ...(groupName(p.g).length > 22 ? groupName(p.g).split(", ") : [groupName(p.g)]).map(x => h("span", {}, x)))) })); labels.replaceChildren(...tags.map(t => t.el)); for (const t of tags) { t.b = t.el.firstChild; t.w = t.el.offsetWidth; t.high = t.el.offsetHeight; } };
       refill(); paint(.001); box.classList.add("ready"); wake();
       return new Promise(r => { done = r; if (early) finish(); });
     },

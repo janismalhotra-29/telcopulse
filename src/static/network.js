@@ -7,6 +7,9 @@ const NET = { high: 0xff4d57, medium: 0xf2a93b, low: 0xe9e2dc, night: 0x1a0e13, 
 const saved = (k, v) => { try { return v === undefined ? localStorage.getItem("telcopulse-" + k) : localStorage.setItem("telcopulse-" + k, v); } catch { return null; } };
 const groupName = g => `${CONTRACT_NAME[g.contract]}, ${INTERNET_NAME[g.internet].toLowerCase().replace("dsl", "DSL")}`;
 const tone = g => { const s = g.at_risk / g.customers; return s >= .5 ? "HIGH" : s >= .1 ? "MEDIUM" : "LOW"; };  // From the share of the group that may leave.
+// Every group has its own colour. Bright red and yellow buildings are kept for customers who may leave, and green for customers you called.
+const HUES = { "Month-to-month": ["#d8432f", "#f08c3a", "#ee86b7"], "One year": ["#a88bf0", "#5f9ff5", "#4fc9e8"], "Two year": ["#cbb07f", "#efe7df", "#b3a4c9"] };
+const hueOf = g => HUES[g.contract][["Fiber optic", "DSL", "No"].indexOf(g.internet)];
 // Where each group stands around the tower, in the order of the contract and internet names. The gap at the back keeps the tower clear.
 const STAND = [1.32, 2.2, 2.92, 3.55, 4.13, 5.25, 5.82, 6.4, 6.98];
 
@@ -63,6 +66,7 @@ async function buildScene() {
   const tile = new T.RoundedBoxGeometry(1, 1, 1, 3, .06), block = new T.RoundedBoxGeometry(1, 1, 1, 2, .07), relay = new T.RoundedBoxGeometry(.34, .22, .34, 2, .05), rod = new T.CylinderGeometry(1, 1, 1, 8), hit = new T.CylinderGeometry(1, 1, 1, 12);
   hit.rotateY(.26);
   let sharp = Math.min(1.5, devicePixelRatio || 1, (+saved("sharp") || 9) + .25), pace = 1.5, shot = null, tall = false, places = [], pulses = [], stacks = [], risen = 1, reach = 99, yaw = 0, swing = 0, tilt = .72, aim = { yaw: 0, tilt: .72 }, W = 0, H = 0;
+  const tint = new T.Color(), white = new T.Color(1, 1, 1);
   function populate(groups, cuts, again, per = 1, ringing = false) {
     reach = ringing ? 0 : 99; wall.visible = false;
     city.traverse(x => { if (x.isInstancedMesh) x.dispose(); else if (x.isSprite || x.userData.own) x.material.dispose(); }); city.clear(); places = []; pulses = []; stacks = [];
@@ -72,11 +76,11 @@ async function buildScene() {
     for (const d of sized) {
       const a = STAND[Object.keys(CONTRACT_NAME).indexOf(d.g.contract) * 3 + ["Fiber optic", "DSL", "No"].indexOf(d.g.internet)], x = Math.cos(a) * (tall ? 4.9 : wide ? 9.2 : 7.7), z = Math.sin(a) * (tall ? 7.6 : 6.6);
       const plate = put(tile, M.plate, x, .1, z, city); plate.scale.set(d.size, .2, d.size);
-      const edge = new T.Mesh(tile, new T.MeshBasicMaterial({ color: tone(d.g) === "LOW" ? 0x8a6a62 : tone(d.g) === "HIGH" ? NET.high : NET.medium })); edge.userData.own = true; edge.position.set(x, .055, z); edge.scale.set(d.size + .09, .07, d.size + .09); city.add(edge);
+      const edge = new T.Mesh(tile, new T.MeshBasicMaterial({ color: hueOf(d.g) })); edge.userData.own = true; edge.position.set(x, .055, z); edge.scale.set(d.size + .09, .07, d.size + .09); city.add(edge);
       const spots = []; for (let i = 0; i < d.n; i++) for (let k = 0; k < d.n; k++) spots.push([(i - (d.n - 1) / 2) * d.gap, (k - (d.n - 1) / 2) * d.gap]);
       spots.sort((p, q) => Math.hypot(...p) - Math.hypot(...q));  // The riskiest stand in the middle, like a skyline.
       const done = Math.round((d.g.called || 0) / per);  // Buildings that stand for customers you would call.
-      d.g.blocks.forEach((b, i) => { const v = i < done ? b * .5 : b, one = { x: x + spots[i][0], z: z + spots[i][1], w: d.gap * .74, y: .18 + v * 2.9, wait: i / d.g.blocks.length * .5 }; levels[i < done ? "CALLED" : level(v)].push(one); if (ringing && i < done) { one.d = Math.hypot(one.x, one.z); one.was = .18 + b * 2.9; levels[level(b)].push({ ...one, y: one.was, out: true }); } });
+      d.g.blocks.forEach((b, i) => { const v = i < done ? b * .5 : b, one = { x: x + spots[i][0], z: z + spots[i][1], w: d.gap * .74, y: .18 + v * 2.9, wait: i / d.g.blocks.length * .5, hue: hueOf(d.g) }; levels[i < done ? "CALLED" : level(v)].push(one); if (ringing && i < done) { one.d = Math.hypot(one.x, one.z); one.was = .18 + b * 2.9; levels[level(b)].push({ ...one, y: one.was, out: true }); } });
       const target = new T.Mesh(hit, new T.MeshBasicMaterial({ visible: false })); target.userData.own = true; target.position.set(x, .9, z); target.scale.set(d.size * .68, 1.8, d.size * .68); target.userData.group = d.g; city.add(target);
       const top = .35 + d.g.blocks[0] * 2.9, len = Math.hypot(x, z), ux = x / len, uz = z / len, from = 2.5, to = len - d.size * .56, mid = (from + to) / 2;
       const wire = put(rod, new T.MeshBasicMaterial({ color: tone(d.g) !== "LOW" ? 0xff7a5e : 0xb98456 }), ux * mid, .06, uz * mid, city, false); wire.userData.own = true; wire.quaternion.setFromUnitVectors(up, new T.Vector3(ux, 0, uz)); wire.scale.set(.022, to - from, .022);
@@ -85,13 +89,13 @@ async function buildScene() {
       for (let i = 0; i < many; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: soft, color: tone(d.g) !== "LOW" ? 0xff8c6b : 0xffc890, blending: T.AdditiveBlending, depthWrite: false, transparent: true })); s.scale.setScalar(.5); city.add(s); pulses.push({ s, ux, uz, from, to, at: i / many, speed: .16 + share * .16 }); }
       places.push({ g: d.g, x, z, top, size: d.size, target, edge });
     }
-    for (const [k, list] of Object.entries(levels)) if (list.length) { const m = new T.InstancedMesh(block, M[k], list.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; city.add(m); stacks.push({ m, list }); }
+    for (const [k, list] of Object.entries(levels)) if (list.length) { const m = new T.InstancedMesh(block, M[k], list.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; city.add(m); stacks.push({ m, list }); if (k === "LOW") list.forEach((b, i) => m.setColorAt(i, tint.set(b.hue).lerp(white, b.hue === HUES["Month-to-month"][0] ? .85 : .3))); }
     risen = again ? 0 : 1; grow();
   }
   function grow() { for (const { m, list } of stacks) { list.forEach((b, i) => { const t = Math.max(0, Math.min(1, (risen - b.wait) / .5)), k = b.d == null ? 1 : Math.max(0, Math.min(1, (reach - b.d) / 1.6)), y = b.out ? (k ? .001 : b.y) : b.d == null ? Math.max(.02, b.y * (1 - (1 - t) ** 3)) : k ? b.was + (b.y - b.was) * k * k * (3 - 2 * k) + Math.sin(k * Math.PI) * .45 : .001; o.position.set(b.x, .2 + y / 2, b.z); o.quaternion.identity(); o.scale.set(y > .001 ? b.w : .001, y, y > .001 ? b.w : .001); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.instanceMatrix.needsUpdate = true; } renderer.shadowMap.needsUpdate = true; }
   renderer.shadowMap.autoUpdate = false;
   function look(side) {
-    const home = tall ? Math.max(30, 24.3 * H / W) : shot ? 25.5 + Math.max(0, 1.6 - (W - side) / H) * 11.5 : 25.6 + Math.max(0, 1.6 - W / H) * 9, s = shot, far = s ? home + (s.far * (tall ? 1.3 : 1) - home) * s.film : home, k = s ? s.film : 0, dark = s ? s.dark : 0;
+    const home = tall ? Math.max(30, 24.3 * H / W) : shot ? 25.5 + Math.max(0, 2.02 - (W - side) / H) * 11.5 : 25.6 + Math.max(0, 1.6 - W / H) * 9, s = shot, far = s ? home + (s.far * (tall ? 1.3 : 1) - home) * s.film : home, k = s ? s.film : 0, dark = s ? s.dark : 0;
     sky.visible = pool.visible = !!s; pool.material.opacity = .2 + .6 * dark; sky.material.color.setScalar(.35 + .65 * dark); world.fog.color.copy(night).lerp(dusk, dark); world.fog.near = (tall ? 40 : 30) * (1 - k) + 14 * k; world.fog.far = (tall ? 75 : 58) * (1 - k) + 60 * k;
     sun.intensity = 3.1 - 2.1 * dark; air.intensity = 1.15 - .55 * dark; warm.intensity = 26 + 60 * dark; warm.distance = 9 + 8 * dark; M.LOW.emissiveIntensity = dark * 1.1;
     M.LOW.color.copy(pale).lerp(dim, s ? s.focus : 0); M.HIGH.emissiveIntensity = .55 + (s ? s.focus * (.35 + .3 * Math.sin(s.time * 3.2)) : 0);
@@ -150,8 +154,8 @@ function customerNetwork(getData, act) {
     const sorted = [...N.groups].sort((a, b) => b.at_risk - a.at_risk || b.customers - a.customers), some = Math.max(4, sorted.indexOf(picked) + 1), hide = sorted.length - some;
     all.hidden = hide < 1; all.textContent = whole ? "Show fewer groups" : `Show ${hide} more groups`;
     list.replaceChildren(...(whole ? sorted : sorted.slice(0, some)).map(g => { const li = h("li", {}, h("button", { type: "button", "aria-pressed": String(g === picked), onclick: () => act(g === picked ? null : g), onmouseenter: () => light(g), onmouseleave: () => light(null), onfocus: () => light(g), onblur: () => light(null) },
-      h("span", {}, groupName(g)), h("b", { class: "num" }, n0(g.at_risk)), h("i", { class: "num" }, `of ${n0(g.customers)}`), h("u", { class: tone(g), style: `width:${g.at_risk / g.customers * 100}%` }))); li.g = g; return li; }));
-    note.textContent = `1 building is ${plural(N.per_block, "customer")}. Taller means more likely to leave.`; wake();
+      h("span", {}, groupName(g)), h("b", { class: "num" }, n0(g.at_risk)), h("i", { class: "num" }, `of ${n0(g.customers)}`), h("u", { style: `width:${g.at_risk / g.customers * 100}%;background:${hueOf(g)}` }))); li.g = g; return li; }));
+    note.textContent = `1 building is ${plural(N.per_block, "customer")}. Red and yellow ones may leave.`; wake();
   }
   async function start(fallback, quiet) {
     fill(false);

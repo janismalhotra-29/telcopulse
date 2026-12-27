@@ -294,3 +294,4 @@ main:has(.board){padding-top:10px}.card,.sheet{border-radius:12px}.board-head .s
 #more-pages .champion>*{display:block;white-space:normal}
 #more-pages .champion{padding:14px 11px 0;border-radius:0}
 @media (max-width:1000px){.intro-pass{width:216px;padding:10px 14px 11px;gap:4px}.intro-pass .pass-end{display:none}.intro-pass .pass-mid strong{display:inline;font-size:1.7rem}.intro-pass .chip-gold{width:26px;height:20px;background:#edc66f}}
+.intro .logo{transition:opacity .4s}.intro.titled .logo{opacity:0}.intro.titled .intro-text h1{font-size:clamp(3rem,1.4rem + 4vw,5.6rem);max-width:none;letter-spacing:-.045em}.intro.titled .intro-text p{font-size:1.2rem}

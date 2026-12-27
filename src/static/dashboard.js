@@ -85,17 +85,6 @@ function slider(label, name, min, max, step, value, show, oninput) {
 }
 
 /* ---------- Dashboard ---------- */
-/* A number that counts to its value. It starts from what was shown before, so filtering reads as a change. */
-function counter(format) {
-  const el = h("strong", { class: "num" }), still = matchMedia("(prefers-reduced-motion:reduce)").matches;
-  let shown = 0, run = 0;
-  return { el, set(value) {
-    const from = shown, mine = ++run, start = performance.now(); shown = value;
-    if (still || document.hidden || from === value) { el.textContent = format(value); return; }
-    const step = t => { if (mine !== run) return; const k = Math.min(1, (t - start) / 900), e = 1 - (1 - k) ** 3; el.textContent = format(from + (value - from) * e); if (k < 1) requestAnimationFrame(step); };
-    requestAnimationFrame(step);
-  } };
-}
 // The dashboard answers one question at a time. The step you were on is kept while the page is open.
 let dashStep = "where";
 const sum = a => a.reduce((x, y) => x + y, 0);
@@ -111,7 +100,7 @@ async function dashboardPage() {
 
   let trendMode = "risk", barMode = "at_risk", turn = 0;
   const dots = {}, contract = {}, internet = {}, spread = {};
-  const loss = counter(v => money(v)), kept = h("span"), key = h("div", { class: "key" });
+  const kept = h("span"), key = h("div", { class: "key" });
   const heading = h("h1"), clear = h("button", { class: "link", onclick: () => { for (const k in chosen) { chosen[k] = ""; selects[k].value = ""; } load(); } }, "Show everyone");
   const deck = callDeck(() => load()), reasons = reasonBars(), howMany = h("p", { class: "answer-line" }), says = { who: "Start with the customer who could cost you the most.", whatif: "Every customer you call turns green in the city." }, towers = skyline(name => toggle("tenure_group", name)), ring = solidRing(name => toggle("level", name)), shortMoney = v => short(v), recent = h("div", { class: "stack" }), body = h("div");
   const G = k => d.groups[k];
@@ -142,7 +131,7 @@ async function dashboardPage() {
     const filtered = Object.values(chosen).some(Boolean), r = d.results.counts;
     heading.textContent = d.at_risk ? `${n0(d.at_risk)} of ${n0(d.customers)} customers may leave` : d.customers ? `None of these ${n0(d.customers)} customers look likely to leave` : "No customers match these filters";
     showing.hidden = !filtered; showingText.textContent = "Showing only: " + [LEVEL[chosen.level], CONTRACT_NAME[chosen.contract], INTERNET_NAME[chosen.internet], STAGE[chosen.tenure_group]].filter(Boolean).join(", ");
-    loss.set(d.expected_loss); kept.textContent = r.stayed.offers ? ` You have kept ${money(r.stayed.yearly)} a year so far.` : "";
+    kept.textContent = r.stayed.offers ? ` You have kept ${money(r.stayed.yearly)} a year so far.` : "";
     const g0 = [...d.network.groups].sort((a, b) => b.at_risk - a.at_risk)[0]; says.where = filtered ? "The number at the top is only for the group you picked." : !g0?.at_risk ? "Nobody here looks likely to leave." : `${g0.at_risk * 2 > sum(d.network.groups.map(g => g.at_risk)) ? "Most of them are" : "The biggest group is"} ${groupName(g0).replace("Month", "month").replace(",", "")} customers.`;
     ring.set(G("level").map(g => ({ name: g.name, label: LEVEL[g.name], text: plural(g.customers, "customer"), size: g.customers, color: CITY[g.name], on: chosen.level === g.name, dim: chosen.level && chosen.level !== g.name })));
     key.replaceChildren(...G("level").map(g => h("button", { "aria-pressed": String(chosen.level === g.name), onclick: () => toggle("level", g.name) }, h("i", { style: `background:${CITY[g.name]}` }), LEVEL[g.name], h("b", {}, n0(g.customers)))));
@@ -233,7 +222,7 @@ chartCard("How is the risk spread?", "Number of customers at each chance of leav
   tab = segments([...STEPS.map(([k, t]) => [k, t]), ["more", "More graphs"]], dashStep, open);
   more.append(space.el, h("p", { class: "w12" }, h("a", { href: "/report" }, "Print a one-page report")));
   body.append(view, more); open(dashStep);
-  return h("div", { class: "board" }, h("div", { class: "lead-in" }, heading, h("p", {}, "You could lose about ", loss.el, " a year.", kept)), h("div", { class: "board-head" }, tab), showing, filters, body);
+  return h("div", { class: "board" }, h("div", { class: "lead-in" }, heading, h("p", {}, "See where they are, why, and who to call first.", kept)), h("div", { class: "board-head" }, tab), showing, filters, body);
 }
 
 /* ---------- Churn prediction ---------- */

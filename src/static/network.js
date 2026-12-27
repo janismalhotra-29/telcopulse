@@ -22,7 +22,7 @@ async function buildScene() {
   Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 13, bottom: -13, near: 2, far: 46 }); world.add(sun);
   const warm = new T.PointLight(0xff8a4a, 26, 9, 1.9); warm.position.set(0, 1.6, 0); world.add(warm);
   const M = { floor: new T.MeshLambertMaterial({ color: NET.floor }), plate: mat(NET.plate, { roughness: .7 }), steel: mat(NET.steel, { roughness: .38, metalness: .45 }), white: mat(0xf3ece7, { roughness: .45 }), dark: mat(0x23161b, { roughness: .5, metalness: .4 }),
-    glow: new T.MeshBasicMaterial({ color: NET.line }), HIGH: mat(NET.high, { emissive: NET.high, emissiveIntensity: .55, roughness: .45 }), MEDIUM: mat(NET.medium, { emissive: NET.medium, emissiveIntensity: .22, roughness: .5 }), LOW: mat(NET.low, { roughness: .55 }) };
+    glow: new T.MeshBasicMaterial({ color: NET.line }), HIGH: mat(NET.high, { emissive: NET.high, emissiveIntensity: .55, roughness: .45 }), MEDIUM: mat(NET.medium, { emissive: NET.medium, emissiveIntensity: .22, roughness: .5 }), LOW: mat(NET.low, { roughness: .55 }), CALLED: mat(0x35b98c, { emissive: 0x35b98c, emissiveIntensity: .3, roughness: .5 }) };
   const put = (geo, m, x, y, z, to = world, cast = true) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; to.add(o); return o; };
   const floor = put(new T.CircleGeometry(60, 48), M.floor, 0, 0, 0, world, false); floor.rotation.x = -Math.PI / 2;
 
@@ -34,7 +34,7 @@ async function buildScene() {
 
   // Windows. The pattern repeats by height, so tall buildings get more floors instead of stretched ones.
   const glass = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 64, 64); g.fillStyle = "#7d6a6c"; g.fillRect(15, 20, 34, 27); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; t.colorSpace = T.SRGBColorSpace; return t; })();
-  for (const k of ["HIGH", "MEDIUM", "LOW"]) { M[k].map = M[k].emissiveMap = glass; M[k].onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n#ifdef USE_INSTANCING\nvMapUv = normal.y > .5 ? vec2(0.) : vec2(uv.x * 2., (position.y + .5) * instanceMatrix[1][1] * 3.4);\n#ifdef USE_EMISSIVEMAP\nvEmissiveMapUv = vMapUv;\n#endif\n#endif"); }; }
+  for (const k of ["HIGH", "MEDIUM", "LOW", "CALLED"]) { M[k].map = M[k].emissiveMap = glass; M[k].onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n#ifdef USE_INSTANCING\nvMapUv = normal.y > .5 ? vec2(0.) : vec2(uv.x * 2., (position.y + .5) * instanceMatrix[1][1] * 3.4);\n#ifdef USE_EMISSIVEMAP\nvEmissiveMapUv = vMapUv;\n#endif\n#endif"); }; }
   // Faint rings and spokes on the ground, like a coverage map.
   for (const r of [4.2, 7.3, 10.6, 14.2]) { const o = new T.Mesh(new T.TorusGeometry(r, .014, 4, 128), new T.MeshBasicMaterial({ color: 0x6d4651 })); o.rotation.x = Math.PI / 2; o.position.y = .012; world.add(o); }
 
@@ -60,18 +60,19 @@ async function buildScene() {
   const tile = new T.RoundedBoxGeometry(1, 1, 1, 3, .06), block = new T.RoundedBoxGeometry(1, 1, 1, 2, .07), relay = new T.RoundedBoxGeometry(.34, .22, .34, 2, .05), rod = new T.CylinderGeometry(1, 1, 1, 8), hit = new T.CylinderGeometry(1, 1, 1, 12);
   hit.rotateY(.26);
   let sharp = Math.min(1.5, devicePixelRatio || 1, (+saved("sharp") || 9) + .25), pace = 1.5, shot = null, tall = false, places = [], pulses = [], stacks = [], risen = 1, yaw = 0, swing = 0, tilt = .72, aim = { yaw: 0, tilt: .72 }, W = 0, H = 0;
-  function populate(groups, cuts, again) {
+  function populate(groups, cuts, again, per = 1) {
     city.traverse(x => { if (x.isInstancedMesh) x.dispose(); else if (x.isSprite || x.userData.own) x.material.dispose(); }); city.clear(); places = []; pulses = []; stacks = [];
     const level = v => v >= cuts[1] ? "HIGH" : v >= cuts[0] ? "MEDIUM" : "LOW", order = Object.keys(CONTRACT_NAME).flatMap(c => ["Fiber optic", "DSL", "No"].map(i => groups.find(g => g.contract === c && g.internet === i))).filter(Boolean);
     const sized = order.map(g => { const n = Math.ceil(Math.sqrt(g.blocks.length)), gap = Math.min(.5, 3.2 / n); return { g, n, gap, size: n * gap + .5 }; });  // Very large groups are drawn smaller so they never touch the next one.
-    const levels = { HIGH: [], MEDIUM: [], LOW: [] }, wide = W / H > 1.65;
+    const levels = { HIGH: [], MEDIUM: [], LOW: [], CALLED: [] }, wide = W / H > 1.65;
     for (const d of sized) {
       const a = STAND[Object.keys(CONTRACT_NAME).indexOf(d.g.contract) * 3 + ["Fiber optic", "DSL", "No"].indexOf(d.g.internet)], x = Math.cos(a) * (tall ? 4.9 : wide ? 9.2 : 7.7), z = Math.sin(a) * (tall ? 7.6 : 6.6);
       const plate = put(tile, M.plate, x, .1, z, city); plate.scale.set(d.size, .2, d.size);
       const edge = new T.Mesh(tile, new T.MeshBasicMaterial({ color: tone(d.g) === "LOW" ? 0x8a6a62 : tone(d.g) === "HIGH" ? NET.high : NET.medium })); edge.userData.own = true; edge.position.set(x, .055, z); edge.scale.set(d.size + .09, .07, d.size + .09); city.add(edge);
       const spots = []; for (let i = 0; i < d.n; i++) for (let k = 0; k < d.n; k++) spots.push([(i - (d.n - 1) / 2) * d.gap, (k - (d.n - 1) / 2) * d.gap]);
       spots.sort((p, q) => Math.hypot(...p) - Math.hypot(...q));  // The riskiest stand in the middle, like a skyline.
-      d.g.blocks.forEach((v, i) => levels[level(v)].push({ x: x + spots[i][0], z: z + spots[i][1], w: d.gap * .74, y: .18 + v * 2.9, wait: i / d.g.blocks.length * .5 }));
+      const done = Math.round((d.g.called || 0) / per);  // Buildings that stand for customers you would call.
+      d.g.blocks.forEach((b, i) => { const v = i < done ? b * .5 : b; levels[i < done ? "CALLED" : level(v)].push({ x: x + spots[i][0], z: z + spots[i][1], w: d.gap * .74, y: .18 + v * 2.9, wait: i / d.g.blocks.length * .5 }); });
       const target = new T.Mesh(hit, new T.MeshBasicMaterial({ visible: false })); target.userData.own = true; target.position.set(x, .9, z); target.scale.set(d.size * .68, 1.8, d.size * .68); target.userData.group = d.g; city.add(target);
       const top = .35 + d.g.blocks[0] * 2.9, len = Math.hypot(x, z), ux = x / len, uz = z / len, from = 2.5, to = len - d.size * .56, mid = (from + to) / 2;
       const wire = put(rod, new T.MeshBasicMaterial({ color: tone(d.g) !== "LOW" ? 0xff7a5e : 0xb98456 }), ux * mid, .06, uz * mid, city, false); wire.userData.own = true; wire.quaternion.setFromUnitVectors(up, new T.Vector3(ux, 0, uz)); wire.scale.set(.022, to - from, .022);
@@ -118,7 +119,7 @@ function customerNetwork(getData, act, onReplay) {
   const view = h("div", { class: "net-view" }), tag = h("div", { class: "net-tag", hidden: true }), list = h("ul", { class: "net-list" }), all = h("button", { class: "link", type: "button", onclick: () => { whole = !whole; fill(false); } }), note = h("p", { class: "net-note" });
   const reset = h("button", { class: "link", type: "button", hidden: true, onclick: () => { S.home(); reset.hidden = true; wake(); } }, "Reset view"), replay = h("button", { class: "link", type: "button", onclick: onReplay }, "Go to the start page"), pause = h("button", { class: "link", type: "button", onclick: () => { alive = !alive; pause.textContent = alive ? "Pause" : "Play"; wake(60); } }, "Pause");
   const box = h("div", { class: "net" }, view, h("div", { class: "net-side" }, h("h2", {}, "Which groups are at risk?"), list, all, h("div", { class: "net-foot" }, note, h("div", { class: "row" }, replay, !calmMotion && pause, reset))));
-  let S = null, shown = false, seen = true, frame = 0, last = 0, until = 0, drag = null, over = null, picked = null, whole = false, W = 0, H = 0, alive = !calmMotion, clock = 0, slow = 0, moved = 0;
+  let S = null, shown = false, seen = true, frame = 0, last = 0, until = 0, drag = null, over = null, picked = null, whole = false, calls = {}, W = 0, H = 0, alive = !calmMotion, clock = 0, slow = 0, moved = 0;
   // Never draw while the page is being scrolled, so scrolling stays smooth.
   addEventListener("scroll", () => { moved = performance.now(); }, { passive: true });
   const same = (a, b) => a && b && a.contract === b.contract && a.internet === b.internet;
@@ -139,7 +140,7 @@ function customerNetwork(getData, act, onReplay) {
   function wake(ms = 900) { until = performance.now() + ms; if (!frame) frame = requestAnimationFrame(tick); }
   const light = g => { if (over === g) return; over = g; for (const li of list.children) li.firstChild.classList.toggle("lit", li.g === g); wake(60); };
   function fill(grow) {
-    const N = getData().network; if (S) S.populate(N.groups, getData().cuts, grow && !calmMotion); over = null;
+    const N = getData().network; if (S) S.populate(N.groups.map(g => Object.assign(g, { called: calls[g.contract + g.internet] || 0 })), getData().cuts, grow && !calmMotion, N.per_block); over = null;
     const sorted = [...N.groups].sort((a, b) => b.at_risk - a.at_risk || b.customers - a.customers), some = Math.max(4, sorted.indexOf(picked) + 1), hide = sorted.length - some;
     all.hidden = hide < 1; all.textContent = whole ? "Show fewer groups" : `Show ${hide} more groups`;
     list.replaceChildren(...(whole ? sorted : sorted.slice(0, some)).map(g => { const li = h("li", {}, h("button", { type: "button", "aria-pressed": String(g === picked), onclick: () => act(g === picked ? null : g), onmouseenter: () => light(g), onmouseleave: () => light(null), onfocus: () => light(g), onblur: () => light(null) },
@@ -161,5 +162,5 @@ function customerNetwork(getData, act, onReplay) {
     c.onpointerup = e => { const was = drag; drag = null; const g = !was?.moved && S.pick(...spot(e)); if (g) act(g === picked ? null : g); }; c.onpointercancel = () => { drag = null; };
     fill(!quiet);
   }
-  return { el: box, start, show(on) { shown = on; if (on) wake(); }, update(chosen) { picked = getData().network.groups.find(g => same(g, { contract: chosen.contract, internet: chosen.internet })) || null; fill(false); } };
+  return { el: box, start, call(list) { calls = Object.fromEntries(list.map(([a, b, n]) => [a + b, n])); const N = getData().network; if (S) { S.populate(N.groups.map(g => Object.assign(g, { called: calls[g.contract + g.internet] || 0 })), getData().cuts, false, N.per_block); wake(120); } }, show(on) { shown = on; if (on) wake(); }, update(chosen) { picked = getData().network.groups.find(g => same(g, { contract: chosen.contract, internet: chosen.internet })) || null; fill(false); } };
 }

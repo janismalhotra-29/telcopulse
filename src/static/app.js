@@ -247,7 +247,7 @@ function openCustomer(c, changed) {
   if (panel.open) panel.close();
   const draw = () => panel.replaceChildren(h("div", { class: "panel stack", style: "--gap:26px" },
     h("div", { class: "row between" }, h("h2", { id: "panel-title" }, who(c)), h("button", { class: "btn slim", onclick: () => panel.close() }, "Close")),
-    h("div", { class: "stack", style: "--gap:8px" }, risk(c.level), h("p", {}, `${pct(c.prob)} chance of leaving. They pay ${money(c.yearly)} a year.`), c.phone && h("a", { class: "btn main", href: "tel:" + c.phone.replace(/[^\d+]/g, "") }, `Call ${c.phone}`)),
+    h("div", { class: "stack", style: "--gap:8px" }, risk(c.level), h("p", {}, `${pct(c.prob)} chance of leaving. They pay ${money(c.yearly)} a year.`), h("button", { class: "link", type: "button", onclick: () => copyMessage(c) }, "Copy a message for them"), c.phone && h("a", { class: "btn main", href: "tel:" + c.phone.replace(/[^\d+]/g, "") }, `Call ${c.phone}`)),
     c.reasons.up.length > 0 && h("div", { class: "stack", style: "--gap:8px" }, h("h3", {}, "Why they may leave"), h("ul", { class: "why" }, c.reasons.up.map(r => h("li", {}, r.text)))),
     c.reasons.down.length > 0 && h("div", { class: "stack", style: "--gap:8px" }, h("h3", {}, "What keeps them"), h("ul", { class: "why good" }, c.reasons.down.map(r => h("li", {}, r.text)))),
     c.approved ? h("div", { class: "stack", style: "--gap:10px" }, h("h3", {}, "Approved offer"), h("p", {}, h("strong", {}, c.approved.title)), h("p", { class: "muted" }, c.approved.detail), field("What happened?", statusSelect(c.approved, who(c), changed)))

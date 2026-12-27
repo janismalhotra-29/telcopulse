@@ -209,6 +209,13 @@ def test_the_opening_scene_holds_every_customer_group(loaded):
     assert loaded.get("/api/dashboard", params={"level": "HIGH"}).json()["network"]["groups"] == []
 
 
+def test_a_plan_says_which_groups_it_calls(loaded):
+    p = loaded.post("/api/plan", json={"calls": 120, "budget": 1e9, "acceptance_rate": 0.3, "call_cost": 2}).json()
+    groups = {(g["contract"], g["internet"]): g["at_risk"] for g in loaded.get("/api/dashboard").json()["network"]["groups"]}
+    assert sum(n for _, _, n in p["groups"]) == p["calls"] == 120
+    assert all(n <= groups[(c, i)] for c, i, n in p["groups"])
+
+
 def test_dashboard_filters(loaded):
     every = {g["name"]: g for g in loaded.get("/api/dashboard").json()["groups"]["contract"]}
     d = loaded.get("/api/dashboard", params={"contract": "One year"}).json()

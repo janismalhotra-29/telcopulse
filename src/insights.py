@@ -136,9 +136,11 @@ def plan(batch_id, busy, calls, budget, acceptance, call_cost):
     picked = planner.choose(value, cost, calls, budget) if len(df) else np.array([], dtype=int)
     chosen = df.iloc[picked]
     offers = chosen["offer"].value_counts()
+    called = chosen.groupby(["contract", "internet"], sort=False).size()
     return {"candidates": len(df), "calls": len(picked), "expected_value": round(float(value[picked].sum()), 2),
             "offer_spend": round(float(cost[picked].sum()), 2), "call_spend": round(len(picked) * call_cost, 2),
             "expected_yes": round(len(picked) * acceptance), "offers": [{"name": k, "customers": int(v)} for k, v in offers.items()],
+            "groups": [[c, i, int(n)] for (c, i), n in called.items()],
             "curves": planner.curves(value, df["yearly"]), "ids": chosen["customer_id"].tolist()}
 
 

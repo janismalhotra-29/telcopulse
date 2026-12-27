@@ -198,6 +198,7 @@ docker run -p 8000:8000 -v telcopulse-data:/app/store -e TELCOPULSE_LOGIN=on -e 
 | `src/static/network.js` | The opening scene: a cell tower linked to every customer group, built with Three.js |
 | `src/static/intro.js` | The opening film: camera path, slow automatic scroll, captions and the move into the dashboard |
 | `src/static/board.js` | The stack of customers to call and the reason bars |
+| `src/static/solid.js` | The 3D skyline and ring graphs, and the message to copy for a customer |
 | `src/static/three.js` | The parts of Three.js (MIT) that the scene uses |
 | `src/experiment.py` | Control group: random split, outcome and confidence range |
 | `src/insights.py` | Numbers behind the dashboard graphs |

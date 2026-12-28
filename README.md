@@ -122,7 +122,7 @@ The data is the public [IBM Telco Customer Churn](https://github.com/IBM/telco-c
 - **Department:** Computer Science & Engineering
 - **Program:** B.Tech in Computer Science and Engineering (Data Science and Artificial Intelligence)
 - **Course:** 21CS4114, Live Project Report, 5th Semester (Dec 2026)
-- **Authors:** Sakshi (11024210003), Janis (11024210060)
+- **Current version by:** Janis Malhotra
 - **Supervisor and Project Coordinator:** Dr. Yogesh Bansal
 - **Program Coordinator:** Dr. Dilshad Ansari
 - **Head of Department:** Dr. Rama Kant
